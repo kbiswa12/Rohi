@@ -14,6 +14,8 @@ button.pri:hover{background:#B9A2FF}
 button.danger:hover{border-color:var(--live);color:#ffb3c0}
 button.red.on{background:var(--live);border-color:var(--live);color:#fff}
 button.sm{min-height:28px;padding:3px 8px;font-size:12.5px;border-radius:8px}
+a.pjlink{display:inline-flex;align-items:center;min-height:28px;padding:3px 8px;font-size:12.5px;border-radius:8px;background:var(--glass);border:1px solid var(--line);color:inherit;text-decoration:none;white-space:nowrap}
+a.pjlink:hover{background:var(--glass2);border-color:var(--line2)}
 button.ic{min-width:34px;padding:4px 8px}
 :focus-visible{outline:2px solid var(--acc);outline-offset:2px}
 input,select,textarea{background:rgba(0,0,0,.28);border:1px solid var(--line);border-radius:9px;padding:7px 10px;width:100%;font-size:14px}

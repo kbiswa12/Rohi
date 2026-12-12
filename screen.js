@@ -9,7 +9,7 @@
   let pin = q.get('pin') || sessionStorage.getItem('rohi-pin') || '';
   let conn;
   function go() {
-    conn = ROHI.connect('screen', (m) => {
+    conn = ROHI.connect(window.ROHI_WEB_CONNECT ? 'screen:' + role : 'screen', (m) => { // the web edition says which output this tab is
       if (m.t === 'state') { stage.off = (m.ts || Date.now()) - Date.now(); stage.update(m.s); }
     }, (s, why) => {
       st.classList.toggle('on', s !== 'open'); st.textContent = s === 'open' ? '' : s === 'denied' ? 'PIN needed' : 'Reconnecting to ROHI…';

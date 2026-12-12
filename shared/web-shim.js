@@ -122,7 +122,8 @@
     const roomRemotes = () => (room ? room.peers().filter((p) => !p.sameTab && p.presence && p.presence.role === 'remote') : []);
     function count() {
       const now = Date.now(); for (const [k, v] of peers) if (now - v.at > 9000) peers.delete(k);
-      const n = { screen: 0, remote: 0 }; for (const v of peers.values()) n[v.role === 'remote' ? 'remote' : 'screen']++;
+      const n = { screen: 0, remote: 0, roles: {} }; // roles: which outputs have a window following (screen:audience …)
+      for (const v of peers.values()) { n[v.role === 'remote' ? 'remote' : 'screen']++; const r = /^screen:(\w+)$/.exec(v.role || ''); if (r) n.roles[r[1]] = (n.roles[r[1]] || 0) + 1; }
       for (const p of roomRemotes()) if (!peers.has(String(p.presence.bc || ''))) n.remote++; // the same phone may be here twice
       const k = JSON.stringify(n); if (k !== sent) { sent = k; onMsg({ t: 'clients', n }); }
     }

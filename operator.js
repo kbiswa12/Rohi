@@ -9,6 +9,50 @@
   const SITE = !N && !!window.ROHI_SITE; // the public website (build-web.py --site): no Claude, no local server
   const LS = (k, v) => { try { if (v === undefined) return JSON.parse(localStorage.getItem('rohi.' + k)); localStorage.setItem('rohi.' + k, JSON.stringify(v)); } catch { return null; } };
 
+  /* ================= web: this window is a projector screen =================
+     The link opened again with #audience, #stage or #stream (Screens → Copy link) shows that output and follows
+     the ROHI window in another window of the same browser. The controls never start here, so nothing is saved. */
+  const SCREEN_ROLE = !N && /^#(audience|stage|stream)$/.test(location.hash) ? location.hash.slice(1) : '';
+  if (SCREEN_ROLE) { projectorWindow(SCREEN_ROLE); return; }
+  function projectorWindow(role) {
+    const name = { audience: 'Audience', stage: 'Stage display', stream: 'Livestream' }[role];
+    document.title = 'ROHI · ' + name;
+    document.documentElement.style.cssText = 'height:100%;background:#000';
+    document.body.className = ''; document.body.style.cssText = 'margin:0;height:100%;background:#000;overflow:hidden;display:block';
+    const MACK = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
+    const fsKey = MACK ? 'Ctrl + ⌘ + F' : 'F11';
+    const card = 'position:fixed;left:50%;transform:translateX(-50%);max-width:min(640px,92vw);background:rgba(11,15,26,.92);color:#fff;border:1px solid rgba(255,255,255,.18);border-radius:14px;font:16px/1.5 Inter,system-ui,sans-serif;text-align:center;z-index:5;transition:opacity .4s';
+    const btn = 'font:600 16px Inter,system-ui,sans-serif;padding:10px 18px;border-radius:10px;border:0;background:#A78BFA;color:#140F2B;cursor:pointer;margin:6px';
+    const lnk = 'font:14px Inter,system-ui,sans-serif;color:#C9BEFF;background:none;border:0;text-decoration:underline;cursor:pointer;margin:6px';
+    document.body.innerHTML = `<div id="s" style="position:fixed;inset:0"></div>
+      <div id="pjWait" role="status" style="${card};top:50%;transform:translate(-50%,-50%);padding:26px 28px"><b style="font-size:22px">ROHI projector window · ${name}</b>
+        <p style="margin:12px 0">Waiting for the ROHI controls. Keep ROHI open in another window of this same browser on this computer, and run the service there.</p>
+        <p style="margin:12px 0;color:#B8BED0;font-size:14px">Then drag this window onto the projector and click it for full screen (or press ${fsKey}).</p>
+        <button id="pjCtl" style="${lnk}">Use this window for the controls instead</button></div>
+      <div id="pjHint" style="${card};bottom:18px;padding:10px 16px;opacity:0;pointer-events:none"><button id="pjFull" style="${btn}">Full screen</button><span style="margin:0 8px">or press ${fsKey}. Click or move the mouse to see this again.</span><button id="pjCtl2" style="${lnk}">Use this window for the controls</button></div>`;
+    const st = new R.Stage($('s'), role, { window: true });
+    st.update({ logo: role === 'audience', bg: { type: 'gradient', id: 'midnight' }, stream: { bg: 'transparent', layout: 'lower' } });
+    let live = false, hideT = 0;
+    const hint = $('pjHint');
+    const showHint = () => {
+      if (!live) return; const full = !!document.fullscreenElement;
+      $('pjFull').style.display = full ? 'none' : ''; hint.style.opacity = full ? 0 : 1; hint.style.pointerEvents = full ? 'none' : 'auto'; document.body.style.cursor = '';
+      clearTimeout(hideT); hideT = setTimeout(() => { hint.style.opacity = 0; hint.style.pointerEvents = 'none'; document.body.style.cursor = 'none'; }, 4000);
+    };
+    const goFull = () => { try { const q = document.documentElement.requestFullscreen && document.documentElement.requestFullscreen(); if (q && q.catch) q.catch(() => { $('pjFull').textContent = 'Press ' + fsKey; }); } catch { $('pjFull').textContent = 'Press ' + fsKey; } };
+    const toControls = () => { location.hash = ''; location.reload(); };
+    $('pjCtl').onclick = $('pjCtl2').onclick = (ev) => { ev.stopPropagation(); toControls(); };
+    $('pjFull').onclick = (ev) => { ev.stopPropagation(); goFull(); };
+    document.addEventListener('click', () => { if (live && !document.fullscreenElement) goFull(); showHint(); });
+    document.addEventListener('mousemove', showHint); document.addEventListener('fullscreenchange', showHint);
+    addEventListener('hashchange', () => { if (location.hash.slice(1) !== role) location.reload(); });
+    R.connect('screen:' + role, (m) => {
+      if (m.t !== 'state') return;
+      st.off = (m.ts || Date.now()) - Date.now(); st.update(m.s);
+      if (!live) { live = true; $('pjWait').remove(); showHint(); }
+    });
+  }
+
   /* ================= data & saving ================= */
   const ROHI_PIC = 'brand/rohi-screen.jpg'; // the church picture shown by the Logo button
   let lib = null; const ui0 = { added: 0, moved: 0, migrated: false, logo: false, planned: null };
@@ -212,7 +256,7 @@
 
   /* ================= server messages (remote commands) ================= */
   function onServer(m) {
-    if (m.t === 'clients') { ui.clients = m.n; renderPills(); if (ui.rt === 'remote') $('rCount').textContent = remoteCountText(); cpStatus(); return; }
+    if (m.t === 'clients') { const was = JSON.stringify(ui.clients.roles || {}); ui.clients = m.n; renderPills(); if (ui.rt === 'remote') $('rCount').textContent = remoteCountText(); if (ui.rt === 'screens' && JSON.stringify(m.n.roles || {}) !== was) renderScreens(); cpStatus(); return; }
     if (m.t === 'reload') { mergeFromDisk(); return; }
     if (m.t === 'pinGuess') { toast('Someone on the Wi-Fi is guessing the phone remote PIN. New phone logins are paused for 5 minutes; phones already connected keep working. If this keeps happening, change the PIN under Phone Remote.', null, 20000); return; }
     if (m.t !== 'cmd') return; const c = m.c || {};
@@ -233,7 +277,7 @@
   /* ================= top bar ================= */
   function renderPills() {
     const sc = ui.screens || {};
-    $('pAud').classList.toggle('on', !!sc.audience?.open); $('pStage').classList.toggle('on', !!sc.stage?.open); $('pStream').classList.toggle('on', !!sc.stream?.open);
+    const wr = ui.clients.roles || {}; $('pAud').classList.toggle('on', !!sc.audience?.open || !!wr.audience); $('pStage').classList.toggle('on', !!sc.stage?.open || !!wr.stage); $('pStream').classList.toggle('on', !!sc.stream?.open || !!wr.stream);
     $('pRemote').classList.toggle('on', ui.clients.remote > 0); $('pRemoteT').textContent = ui.clients.remote ? 'Remote ' + ui.clients.remote : 'Remote';
   }
   for (const id of ['pAud', 'pStage', 'pStream']) $(id).onclick = () => setRTab('screens');
@@ -1452,7 +1496,15 @@
   let info = { port: location.port, addresses: [] };
   async function loadInfo() { try { info = await (await fetch('/api/info')).json(); } catch {} }
   const ROLES = [['audience', 'Audience', 'Lyrics, scripture and media for the congregation'], ['stage', 'Stage display', 'Current and next lyrics, clock, timer and messages for the band'], ['stream', 'Livestream window', 'For window capture; OBS users can use the address below instead']];
-  const WEB_SCREEN_HELP = `<b style="color:var(--ink)">${SITE ? 'ROHI is shown inside another page here, which cannot open a second window.' : 'This web link runs inside Claude’s page, which cannot open a second window.'}</b><br><br><b style="color:var(--ink)">To show slides on a projector or TV from here:</b><br>1. Connect it and make it show the same picture as this laptop: on Windows press <b>Windows key + P</b> → <b>Duplicate</b>; on a Mac open <b>System Settings → Displays</b>, click the projector and set <b>Use as: Mirror</b>.<br>2. Click <b>Show full screen here</b> on Audience below. Press <b>Esc</b> to come back to these controls.<br><br><b style="color:var(--ink)">For a separate projector screen</b> while you keep the controls on the laptop, use the ROHI Windows or Mac app.`;
+  // the Claude link: this same link with #audience (or #stage, #stream), opened in a second window of this browser, is the projector screen
+  const PROJ_LINK = FRAMED && !SITE && /^https:\/\//.test(window.ROHI_WEB_LINK || '') ? window.ROHI_WEB_LINK : '';
+  const projURL = (r) => PROJ_LINK + '#' + r;
+  const WEB_SCREEN_HELP = PROJ_LINK ? `<b style="color:var(--ink)">Slides on the projector, controls on this laptop:</b><ol style="margin:6px 0 8px;padding-left:20px;color:var(--ink)">
+    <li>Connect the projector and make it a separate screen: on a Mac open <b>System Settings → Displays</b>, click the projector and set <b>Use as: Extended display</b>; on Windows press <b>Windows key + P</b> → <b>Extend</b>.</li>
+    <li>Click <b>Open projector window</b> on Audience below. If no window opens, click <b>Copy link</b>, open a new window of this browser (<b>⌘N</b> on a Mac, <b>Ctrl+N</b> on Windows), paste the link into the address bar and press <b>Return</b>.</li>
+    <li>Drag that window onto the projector and click it for full screen (or press <b>Ctrl+⌘+F</b> on a Mac, <b>F11</b> on Windows).</li>
+    <li>Run the service from this window. Audience shows <b>● On</b> while the projector window follows.</li></ol>
+    Use the same browser (Safari or Chrome) for both windows. One screen only, or the projector shows the same picture as the laptop? Click <b>Show full screen here</b>; <b>Esc</b> comes back to these controls.` : `<b style="color:var(--ink)">${SITE ? 'ROHI is shown inside another page here, which cannot open a second window.' : 'This web link runs inside Claude’s page, which cannot open a second window.'}</b><br><br><b style="color:var(--ink)">To show slides on a projector or TV from here:</b><br>1. Connect it and make it show the same picture as this laptop: on Windows press <b>Windows key + P</b> → <b>Duplicate</b>; on a Mac open <b>System Settings → Displays</b>, click the projector and set <b>Use as: Mirror</b>.<br>2. Click <b>Show full screen here</b> on Audience below. Press <b>Esc</b> to come back to these controls.<br><br><b style="color:var(--ink)">For a separate projector screen</b> while you keep the controls on the laptop, use the ROHI Windows or Mac app.`;
   // a page that should open in its own window: try it, and explain when the browser or Claude's page refuses
   function openTab(url) {
     let w = null; if (!FRAMED) try { w = window.open(url, '_blank'); } catch {}
@@ -1468,17 +1520,17 @@
   }
   // links never replace the app: a link meant for a new tab opens one, or explains why it can't
   document.addEventListener('click', (ev) => {
-    const a = ev.target.closest && ev.target.closest('a[target=_blank],[data-tab]'); if (!a) return;
+    const a = ev.target.closest && ev.target.closest('a[target=_blank]:not([data-out]),[data-tab]'); if (!a) return; // projector links (data-out) go to Claude's viewer
     ev.preventDefault(); ev.stopPropagation(); openTab(a.dataset.tab || a.getAttribute('href'));
   }, true);
   async function renderScreens() {
     if (N) { ui.displays = await N.displays(); ui.screens = await N.screens(); }
     $('dispList').innerHTML = N ? ui.displays.map((d) => `<div>${d.index}. ${e(d.label)} · ${d.bounds.width}×${d.bounds.height}${d.primary ? ' · main' : ''}${d.operator ? ' · this window' : ''}</div>`).join('') + ('<div style="margin-top:6px;color:var(--ink)">' + (MAC ? 'macOS' : 'Windows') + ' reports <b>' + ui.displays.length + ' display' + (ui.displays.length === 1 ? '' : 's') + '</b>.</div>' + (ui.displays.length < 2 ? (MAC ? '<div style="margin-top:4px;color:var(--ink)">To get Display 2: plug in the projector or TV, open <b>System Settings → Displays</b>, click the projector and set <b>Use as: Extended display</b> (not Mirror). It appears here within a few seconds.</div>' : '<div style="margin-top:4px;color:var(--ink)">To get Display 2: plug in the projector or TV, press <b>Windows key + P</b> and choose <b>Extend</b> (not Duplicate). It appears here within a few seconds.</div>') : '')) : FRAMED ? WEB_SCREEN_HELP : `<b style="color:var(--ink)">To pick which screen shows each output</b>, use the ROHI Windows or Mac app: Screens → choose <b>Display 2</b> (your projector or TV) → <b>Full screen</b>. Browsers do not let a web page choose a display.<br><br><b style="color:var(--ink)">In this browser:</b><br>1. Connect the projector and press <b>Windows key + P</b> → <b>Extend</b>.<br>2. Click <b>Open in a new window</b> below.<br>3. Drag that new window onto the projector screen and press <b>F11</b> for full screen.<br>Or use <b>Show full screen here</b> if the projector shows the same picture as this laptop (Duplicate).`;
-    $('identify').disabled = !N;
+    $('identify').disabled = !N; $('identify').style.display = $('dispFind').style.display = N ? '' : 'none'; // the desktop app only
     const scr = ui.screens || {};
     const defDisp = (role) => { const ext = ui.displays.find((d) => !d.operator); const saved = (S().screenDisp || {})[role]; return ui.displays.find((d) => d.id === saved)?.id ?? (role === 'audience' && ext ? ext.id : ui.displays[0]?.id); };
-    $('scrRoles').innerHTML = '<h3>Output screens</h3>' + ROLES.map(([r, t, d]) => { const s = scr[r] || {}; return `<div class="scr-role" data-r="${r}"><div class="row"><b>${t}</b><span class="sp"></span><span class="st ${s.open ? 'on' : ''}">${s.open ? '● On' + (s.fullscreen ? ' · full screen' : ' · window') : 'Off'}</span></div><div class="small mute">${d}</div>
-      ${N ? `<div class="row nw"><select data-disp aria-label="${t} display">${ui.displays.map((x) => `<option value="${x.id}" ${x.id === defDisp(r) ? 'selected' : ''}>Display ${x.index}${x.label && !/^Display \d/.test(x.label) ? ' · ' + e(x.label) : ''}${x.operator ? ' (this one)' : ''}</option>`).join('')}</select><button class="sm pri" data-open="fullscreen">Full screen</button><button class="sm" data-open="window">Window</button><button class="sm danger" data-close ${s.open ? '' : 'disabled'}>Off</button></div>` : `<div class="row nw"><button class="sm pri" data-here>Show full screen here</button>${FRAMED ? '' : `<button class="sm" data-tab="screen.html?role=${r}${r === 'stream' ? '&window=1' : ''}">Open in a new window</button>`}</div>`}</div>`; }).join('');
+    $('scrRoles').innerHTML = '<h3>Output screens</h3>' + ROLES.map(([r, t, d]) => { const s = scr[r] || {}; const nw = N ? 0 : (ui.clients.roles || {})[r] || 0; return `<div class="scr-role" data-r="${r}"><div class="row"><b>${t}</b><span class="sp"></span><span class="st ${s.open || nw ? 'on' : ''}">${s.open ? '● On' + (s.fullscreen ? ' · full screen' : ' · window') : nw ? '● On · ' + (nw === 1 ? 'a window follows' : nw + ' windows follow') : 'Off'}</span></div><div class="small mute">${d}</div>
+      ${N ? `<div class="row nw"><select data-disp aria-label="${t} display">${ui.displays.map((x) => `<option value="${x.id}" ${x.id === defDisp(r) ? 'selected' : ''}>Display ${x.index}${x.label && !/^Display \d/.test(x.label) ? ' · ' + e(x.label) : ''}${x.operator ? ' (this one)' : ''}</option>`).join('')}</select><button class="sm pri" data-open="fullscreen">Full screen</button><button class="sm" data-open="window">Window</button><button class="sm danger" data-close ${s.open ? '' : 'disabled'}>Off</button></div>` : `<div class="row nw"><button class="sm pri" data-here>Show full screen here</button>${FRAMED ? (PROJ_LINK ? `<a class="sm pjlink" data-out href="${e(projURL(r))}" target="_blank" rel="noopener">Open projector window</a><button class="sm" data-copy="${r}">Copy link</button>` : '') : `<button class="sm" data-tab="screen.html?role=${r}${r === 'stream' ? '&window=1' : ''}">Open in a new window</button>`}</div>`}</div>`; }).join('');
     const st = S().stream; $('sLayout').value = st.layout; $('sBg').value = st.bg;
     $('obsUrl').textContent = info.web ? 'OBS needs the ROHI desktop app. It gives a browser source at http://127.0.0.1:4848/screen.html?role=stream' : `http://127.0.0.1:${info.port}/screen.html?role=stream`;
     $('obsCopy').disabled = $('obsOpen').disabled = !!info.web;
@@ -1487,7 +1539,9 @@
   }
   $('scrRoles').addEventListener('click', async (ev) => {
     const row = ev.target.closest('[data-r]'); if (!row) return; const r = row.dataset.r;
-    if (ev.target.closest('[data-here]')) { presentHere(r); return; } if (!N) return;
+    if (ev.target.closest('[data-here]')) { presentHere(r); return; }
+    if (ev.target.closest('[data-copy]')) { try { await navigator.clipboard.writeText(projURL(r)); toast('Link copied. Open a new window of this browser (' + (/Mac/.test(navigator.platform) ? '⌘N' : 'Ctrl+N') + '), paste it into the address bar and press Return.', null, 9000); } catch { dialog(`<h2>Copy this link</h2><div class="small" style="line-height:1.6">Select it, copy it, then paste it into a new window of this browser.</div><div class="cpurl cplink" style="user-select:all">${e(projURL(r))}</div><div class="row"><span class="sp"></span><button id="pjX">Close</button></div>`, () => { $('pjX').onclick = closeDlg; }); } return; }
+    if (!N) return;
     const o = ev.target.closest('[data-open]');
     if (o) { const id = +row.querySelector('[data-disp]').value; S().screenDisp = { ...(S().screenDisp || {}), [r]: id }; dirty(); ui.screens = await N.openScreen(r, id, o.dataset.open); renderScreens(); toast(row.querySelector('b').textContent + ' is on'); }
     if (ev.target.closest('[data-close]')) { ui.screens = await N.closeScreen(r); renderScreens(); }
