@@ -11,7 +11,7 @@
 
   /* ================= data & saving ================= */
   const ROHI_PIC = 'brand/rohi-screen.jpg'; // the church picture shown by the Logo button
-  let lib = null; const ui0 = { added: 0, moved: 0, migrated: false, logo: false };
+  let lib = null; const ui0 = { added: 0, moved: 0, migrated: false, logo: false, planned: null };
   let libMtime = 0, baseJSON = 'null'; // the library version this window loaded or last saved (for the shared folder)
   try { const r = await fetch('/api/library'); libMtime = +r.headers.get('X-Lib-Mtime') || 0; lib = await r.json(); baseJSON = JSON.stringify(lib); } catch { lib = null; }
   const fresh = !lib || !Array.isArray(lib.songs);
@@ -29,9 +29,15 @@
     if ((lib.seedV || 1) < d.seedV) { // song packs (new Nepali songs and Scripture songs) are added once to existing libraries
       const from = lib.seedV || 1; const have = new Set(lib.songs.map((x) => x.id)); const add = d.songs.filter((x) => x.pack > from && !have.has(x.id));
       lib.songs.push(...add); lib.seedV = d.seedV; if (add.length) ui0.added = add.length;
+      if (from < 6) ui0.toPlan = d.songs.filter((x) => x.church).map((x) => x.id);
     }
     if (!lib.plans.length) lib.plans.push({ id: R.uid(), name: 'Sunday Worship', date: R.nextSunday(), items: [] });
     if (!lib.plans.some((p) => p.id === lib.planId)) lib.planId = lib.plans[0].id;
+    if (ui0.toPlan) { // once: the songs the church sent go into the open Playlist (before a closing Doxology)
+      const p = lib.plans.find((x) => x.id === lib.planId); const ids = ui0.toPlan.filter((id) => lib.songs.some((s) => s.id === id) && !p.items.includes(id));
+      if (ids.length) { p.items.splice(p.items.at(-1) === 'h06' ? p.items.length - 1 : p.items.length, 0, ...ids); ui0.planned = ids.map((id) => lib.songs.find((s) => s.id === id).tRo); }
+      delete ui0.toPlan;
+    }
     if (!lib.settings.songsOnly) { // once: Playlists hold songs only; Bible verses, announcements and pictures stay in the Library
       const songIds = new Set(lib.songs.map((x) => x.id)); let moved = 0;
       for (const p of lib.plans) { const n = p.items.length; p.items = p.items.filter((id) => songIds.has(id)); moved += n - p.items.length; }
@@ -645,7 +651,7 @@
   const roSaveDraft = () => { LS('roIn', $('roIn').value); LS('roEd', ro.edits); };
   function renderRoPrev(song) {
     const th = { ...S().theme, langs: { ...S().theme.langs, np: 1, ro: 1 } }; const ss = R.slidesFor(song, S().per);
-    $('roPrev').innerHTML = `<div class="small mute">On the screen · ${ss.length} slide${ss.length === 1 ? '' : 's'}</div>` + ss.slice(0, 2).map((sl) => `<div class="th still">${thumbHTML(sl, th)}</div>`).join('') + (ss.length > 2 ? `<div class="small mute">… and ${ss.length - 2} more. Save it to see them all.</div>` : '');
+    $('roPrev').innerHTML = `<div class="small mute">On the screen · ${ss.length} slide${ss.length === 1 ? '' : 's'}</div>` + ss.slice(0, 2).map((sl) => `<div class="th still">${thumbHTML(sl, th)}</div>`).join('') + (ss.length > 2 ? `<div class="small mute">… and ${ss.length - 2} more. Save it to see them all.</div>` : ''); fitThumbs($('roPrev'));
     const t = $('roTitle').value.trim(); const f = song.sections[0]?.lines[0] || {};
     $('roTitle').placeholder = f.np || f.ro || 'Song title';
     $('roTitleRo').textContent = R.isDev(t) ? 'Romanized title: ' + R.romanizeTitle(t, roStyle()) : !t && f.ro ? 'Romanized title: ' + titleCase(f.ro) : '';
@@ -723,6 +729,10 @@
   $('tw').value = LS('tw') || 210; document.documentElement.style.setProperty('--tw', $('tw').value + 'px');
   $('tw').oninput = (ev) => { document.documentElement.style.setProperty('--tw', ev.target.value + 'px'); LS('tw', +ev.target.value); };
   function thumbBg() { const bg = S().bg; if (bg.type === 'image') return `background:#000 url('${R.mediaURL(bg.name)}') center/cover`; return 'background:' + R.bgCSS(bg); }
+  // long song lines and Bible verses shrink to fit their thumbnail too; fit again when a hidden panel shows, its size changes or a font arrives
+  const fitThumbs = (root) => root && root.querySelectorAll('.th .cl').forEach((cl) => R.fitBox(cl));
+  if (window.ResizeObserver) for (const id of ['grid', 'roPrev']) { const el = $(id); if (el) new ResizeObserver(() => fitThumbs(el)).observe(el); }
+  if (document.fonts && document.fonts.addEventListener) document.fonts.addEventListener('loadingdone', () => { fitThumbs($('grid')); fitThumbs($('roPrev')); });
   function thumbHTML(sl, th0) {
     const th = th0 || S().theme;
     if (sl.kind === 'media') { const u = R.mediaURL(sl.media.name); return `<div class="rs">${R.isVideo(sl.media.name) ? `<video src="${u}#t=1" muted preload="metadata" style="width:100%;height:100%;object-fit:cover"></video>` : `<div class="rs-bg" style="background:#000 url('${u}') center/cover"></div>`}</div>`; }
@@ -743,7 +753,7 @@
   function renderGrid(it, ss) {
     if (!it) { $('grid').innerHTML = '<div class="empty">Choose a song, reading or announcement from the left.</div>'; return; }
     $('grid').innerHTML = ss.map((sl, i) => `<div class="th" data-i="${i}" title="Click to show on screen">${thumbHTML(sl)}<div class="lb"><span class="k">${i + 1}</span><b>${e(sl.label)}</b>${sl.locked ? '<span class="lk" title="Edited slide">✎</span>' : ''}${sl.kind === 'lyrics' || sl.kind === 'bible' ? `<button class="sm ic" data-ed="${i}" title="Edit this slide">✎</button>` : ''}</div></div>`).join('') || '<div class="empty">No slides yet. Click Edit to add lyrics, pages or verses.</div>';
-    markLive();
+    fitThumbs($('grid')); markLive();
   }
   $('grid').addEventListener('click', (ev) => {
     const ed = ev.target.closest('[data-ed]'); if (ed) { editSlide(+ed.dataset.ed); return; }
@@ -1787,7 +1797,7 @@
   setView(['left', 'mid', 'right'].includes(LS('view')) ? LS('view') : 'mid'); setLTab(ui.lt); setRTab(ui.rt); renderCenter(); renderClears(); renderPills(); pushLive();
   if (ui0.migrated || ui0.logo) dirty();
   if (fresh) toast('Welcome to ROHI. Your Sunday songs are ready in Service → Playlist.');
-  else if (ui0.moved || ui0.added) { toast([ui0.moved ? 'Bible verses, announcements and pictures are now in Library. The Playlist holds your Sunday songs.' : '', ui0.added ? ui0.added + ' new Nepali songs were added to your Library.' : ''].filter(Boolean).join(' ')); dirty(); }
+  else if (ui0.moved || ui0.added || ui0.planned) { toast([ui0.moved ? 'Bible verses, announcements and pictures are now in Library. The Playlist holds your Sunday songs.' : '', ui0.added ? ui0.added + ' new Nepali songs were added to your Library.' : '', ui0.planned ? ui0.planned.join(' and ') + (ui0.planned.length === 1 ? ' is' : ' are') + ' now in your Playlist ' + plan().name + '.' : ''].filter(Boolean).join(' '), null, ui0.planned ? 9000 : undefined); dirty(); }
   window.__rohi = { lib: () => lib, ui, step, goLive, save: () => saveNow() };
 
 })();

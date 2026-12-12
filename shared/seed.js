@@ -108,10 +108,40 @@ const HYMNS=[
   ['v1','verse','Doxology',['Praise God, from whom all blessings flow;','Praise Him, all creatures here below;','Praise Him above, ye heavenly host;','Praise Father, Son, and Holy Ghost. Amen.']]],['v1'])
 ];
 
+/* Songs the church sent for its Playlist (pack 6). The Nepali is exactly as the church gave it; the Romanized lines were added for ROHI Worship. */
+const CH=(id,num,tNp,tRo,key,tags,src,secs,arr)=>({id,num,tNp,tRo,tEn:'',cat:'bhajan',tags,key,bpm:'',fav:false,times:0,last:0,locks:{},pack:6,church:true,src,
+  sections:secs.map(([id,type,label,lines])=>({id,type,label,rep:1,lines:lines.map(([np,ro])=>L(np,ro,''))})),arr});
+const CHURCH=[
+ CH('ch42','42','गाउँदै जाऔं है प्रभुको महिमा','Gaudai Jaau Prabhuko Mahima','F',['christmas','joy'],'From the church’s songbook (song 42), sent by the church for its Playlist. Romanized lines added for ROHI Worship.',[
+  ['c','chorus','Chorus',[
+   ['गाउँदै जाऔं है प्रभुको महिमा, उनैको जन्म दिवसमा','Gaundai jaaun hai Prabhuko mahima, unaiko janma dibasma'],
+   ['हाँस्दै बढौं उनकै सेवामा, जगाउँदै नौलो भावना','Hansdai badhaun unkai sebama, jagaundai naulo bhabana'],
+   ['(उनैको जन्म दिवसमा)२','(Unaiko janma dibasma) ×2'],
+   ['गाउँदै जाऔं है प्रभुको महिमा','Gaundai jaaun hai Prabhuko mahima'],
+   ['हाँस्दै बढौं उनकै सेवामा','Hansdai badhaun unkai sebama']]],
+  ['v1','verse','Verse 1',[
+   ['(खुशीको यो सुसमाचार, फैलाऔं है दिशै चार)२','(Khushiko yo susamachar, phailaaun hai dishai char) ×2'],
+   ['(आउनुभयो प्रभु संसारमा, निम्त्याऔं है उनलाई हृदयमा।)२','(Aaunubhayo Prabhu sansarma, nimtyaaun hai unlai hridayma) ×2']]],
+  ['v2','verse','Verse 2',[
+   ['(स्वर्गको वैभवलाई त्यागेर, आए मानिस रूप लिएर)२','(Swargako baibhablai tyager, aaye manis rup liyer) ×2'],
+   ['(आउनुभयो प्रभु संसारमा, निम्त्याऔं है उनलाई हृदयमा।)२','(Aaunubhayo Prabhu sansarma, nimtyaaun hai unlai hridayma) ×2']]],
+  ['v3','verse','Verse 3',[
+   ['(पापीको विन्ती सुन्नलाई, स्वर्गको ढोका खोल्नलाई)२','(Papiko binti sunnalai, swargako dhoka kholnalai) ×2'],
+   ['(आउनुभयो प्रभु संसारमा, निम्त्याऔं है उनलाई हृदयमा।)२','(Aaunubhayo Prabhu sansarma, nimtyaaun hai unlai hridayma) ×2']]]],
+  ['c','v1','c','v2','c','v3','c']),
+ CH('ch113','','सूर्योदयदेखि सूर्यास्तसम्म','Suryodaydekhi Suryastasamma','',['praise','psalm 113'],'Chorus from Psalm 113:1–3, sent by the church for its Playlist. Romanized lines added for ROHI Worship.',[
+  ['c','chorus','Chorus',[
+   ['सूर्योदयदेखि सूर्यास्तसम्म प्रभुको प्रशंसा हुनुपर्छ (२)','Suryodaydekhi suryastasamma Prabhuko prashansa hunuparcha (×2)'],
+   ['प्रशंसा गर उनका सबै सेवकहरू हो','Prashansa gara unka sabai sebakharu ho'],
+   ['उनको नाउँको प्रशंसा, उनको नाउँ धन्यको होस्‌','Unko naunko prashansa, unko naun dhanyako hos'],
+   ['अहिलेदेखि, सदासर्वदा ।','Ahiledekhi, sadasarwada']]]],
+  ['c'])
+];
+
 /* First-run library */
 ROHI.seedLibrary = () => {
   const svc = SERVICE.map((s) => { const c = structuredClone(s); delete c.svc; return c; });
-  const songs = [...structuredClone(ORIGINAL), ...structuredClone(PACK2.filter((x) => x.sample)), ...structuredClone(PACK3.filter((x) => x.sample)), ...structuredClone(PACK4.filter((x) => x.sample)), ...structuredClone(PACK5.filter((x) => x.sample)), ...svc, ...structuredClone(HYMNS), ...structuredClone(PACK2.filter((x) => !x.sample)), ...structuredClone(PACK3.filter((x) => !x.sample)), ...structuredClone(PACK4.filter((x) => !x.sample)), ...structuredClone(PACK5.filter((x) => !x.sample))];
+  const songs = [...structuredClone(ORIGINAL), ...structuredClone(PACK2.filter((x) => x.sample)), ...structuredClone(PACK3.filter((x) => x.sample)), ...structuredClone(PACK4.filter((x) => x.sample)), ...structuredClone(PACK5.filter((x) => x.sample)), ...svc, ...structuredClone(CHURCH), ...structuredClone(HYMNS), ...structuredClone(PACK2.filter((x) => !x.sample)), ...structuredClone(PACK3.filter((x) => !x.sample)), ...structuredClone(PACK4.filter((x) => !x.sample)), ...structuredClone(PACK5.filter((x) => !x.sample))];
   const welcome = { id: 'ann-welcome', kind: 'text', title: 'Welcome', auto: 8, loop: true, pages: [
     { title: 'Welcome', body: 'We are glad you are here.\nस्वागत छ!' },
     { title: 'Please silence your phones', body: 'Thank you for helping us worship without distractions.' },
@@ -121,9 +151,9 @@ ROHI.seedLibrary = () => {
     { n: 'Psalms 23:2', np: 'भजनसंग्रह २३:२', t: ['उहाँले मलाई हरियो खर्कहरूमा सुताउनुहुन्छ । उहाँले मलाई शान्‍त पानीको छेउमा डोर्‍याउनुहुन्छ ।', 'He maketh me to lie down in green pastures: He leadeth me beside the still waters.'] },
     { n: 'Psalms 23:3', np: 'भजनसंग्रह २३:३', t: ['उहाँले मेरो जीवनलाई पुनर्जीवित पार्नुहुन्छ । उहाँले आफ्‍नो नाउँको खातिर मलाई ठिक बाटो देखाउनुहुन्छ ।', 'He restoreth my soul: He leadeth me in the paths of righteousness for his name’s sake.'] } ] };
   const items = [welcome, ps23];
-  const plan = { id: 'plan-1', name: 'Sunday Worship', date: ROHI.nextSunday(), items: ['ann-welcome', 'svc1', 'svc2', 'svc3', 'bib-ps23', 'svc4', 'svc5', 'svc6', 'svc7', 'h06'] };
+  const plan = { id: 'plan-1', name: 'Sunday Worship', date: ROHI.nextSunday(), items: ['ann-welcome', 'svc1', 'svc2', 'svc3', 'bib-ps23', 'svc4', 'svc5', 'svc6', 'svc7', 'ch42', 'ch113', 'h06'] };
   return {
-    v: 1, seedV: 5, songs, items, plans: [plan],
+    v: 1, seedV: 6, songs, items, plans: [plan],
     lowerThirds: [
       { id: 'lt1', title: 'Sunday Worship Service', sub: 'Welcome · स्वागत छ' },
       { id: 'lt2', title: 'Offering', sub: 'Each of you should give what you have decided in your heart · 2 Corinthians 9:7' },

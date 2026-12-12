@@ -88,11 +88,22 @@
     const pick = (l) => { const p = ['np', 'ro', 'en'].filter((k) => L[k] && l[k]); return p.length ? p : ['np', 'ro', 'en'].filter((k) => l[k]).slice(0, 1); };
     const rows = (sl.lines || []).reduce((a, l) => a + Math.max(1, pick(l).length), 0);
     const fs = Math.min(7, 26 / Math.max(1, rows)) * sc;
-    return `<div class="c-lyr${up}" style="--fs:${fs.toFixed(2)}cqw">${(sl.lines || []).map((l) => {
+    return `<div class="c-lyr${up}" data-fs0="${fs.toFixed(3)}" style="--fs:${fs.toFixed(3)}cqw">${(sl.lines || []).map((l) => {
       const parts = pick(l);
       const primary = parts[0];
       return `<div class="ln">${parts.map((k) => `<span class="${k}${k === primary ? ' pri' : ''}">${e(l[k])}</span>`).join('')}</div>`;
     }).join('')}</div>`;
+  };
+
+  // Shrink a Bible verse (with its reference) or a song slide with long lines until it fits its box (.cl).
+  // Sizes are in cqw, so a fit holds at any size of the same screen shape. Returns false when the box is not laid out yet.
+  R.fitBox = (cl) => {
+    const el = cl && cl.querySelector('.c-bible, .c-lyr'); const fs0 = el && +el.dataset.fs0; if (!fs0) return false;
+    if (el.dataset.shrunk) { el.style.setProperty('--fs', fs0.toFixed(3) + 'cqw'); delete el.dataset.shrunk; }
+    const cs = getComputedStyle(cl); const avail = cl.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom); if (!(avail > 0)) return false;
+    let fs = fs0;
+    for (let i = 0; i < 8 && el.offsetHeight > avail && fs > 1.2; i++) { fs = Math.max(1.2, fs * Math.min(0.96, Math.sqrt(avail / el.offsetHeight))); el.style.setProperty('--fs', fs.toFixed(3) + 'cqw'); el.dataset.shrunk = 1; }
+    return true;
   };
 
   /* ---------- timers ---------- */
@@ -394,19 +405,14 @@
         root.innerHTML = '<div class="rs-bg"></div><div class="rs-media"></div><div class="rs-dim"></div><div class="rs-content"></div><div class="rs-count"></div><div class="rs-lt"></div><div class="rs-logo"></div><div class="rs-black"></div>';
       }
       this.q = (c) => root.querySelector(c);
-      // Bible text is shrunk to fit so the reference under it is never cut off; fit again when the size or fonts change
+      // Bible text and long song lines are shrunk to fit so nothing is cut off; fit again when the size or fonts change
       this.refit = () => (this.role === 'stage' ? this.fitStage() : this.fitText());
       if (window.ResizeObserver) { this.ro = new ResizeObserver(() => this.refit()); this.ro.observe(root); }
       if (document.fonts && document.fonts.addEventListener) { this.onFonts = () => this.refit(); document.fonts.addEventListener('loadingdone', this.onFonts); }
       this.tick = setInterval(() => this.clock(), 250);
     }
     destroy() { clearInterval(this.tick); clearTimeout(this.ltFit); if (this.stopBg) this.stopBg(); if (this.ro) this.ro.disconnect(); if (this.onFonts) document.fonts.removeEventListener('loadingdone', this.onFonts); this.root.innerHTML = ''; }
-    fitText() { // shrink a Bible verse until it and its reference fit inside the screen
-      const cl = this.q('.rs-content .cl:last-child'); const el = cl && cl.querySelector('.c-bible'); const fs0 = el && +el.dataset.fs0; if (!fs0) return;
-      const cs = getComputedStyle(cl); const avail = cl.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom); if (!(avail > 0)) return;
-      let fs = fs0; el.style.setProperty('--fs', fs + 'cqw');
-      for (let i = 0; i < 8 && el.offsetHeight > avail && fs > 1.2; i++) { fs = Math.max(1.2, fs * Math.min(0.96, Math.sqrt(avail / el.offsetHeight))); el.style.setProperty('--fs', fs.toFixed(3) + 'cqw'); }
-    }
+    fitText() { R.fitBox(this.q('.rs-content .cl:last-child')); }
     fitStage() { // the stage screen: shrink a long verse so the reference above it and the verse both show
       const c = this.q('.st-cur'); if (!c) return; c.style.setProperty('--k', 1); if (!c.querySelector('.ref') || !(c.clientHeight > 0)) return;
       let k = 1; for (let i = 0; i < 10 && c.scrollHeight > c.clientHeight + 1 && k > 0.25; i++) { k = Math.max(0.25, k * Math.min(0.94, Math.sqrt(c.clientHeight / c.scrollHeight))); c.style.setProperty('--k', k.toFixed(3)); }
