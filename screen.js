@@ -1,0 +1,22 @@
+{
+  const q = new URLSearchParams(location.search);
+  const role = ['audience', 'stage', 'stream'].includes(q.get('role')) ? q.get('role') : 'audience';
+  document.title = 'ROHI · ' + ({ audience: 'Audience', stage: 'Stage Display', stream: 'Livestream' })[role];
+  const stage = new ROHI.Stage(document.getElementById('s'), role, { window: q.get('window') === '1' });
+  if (role === 'stream' && q.get('window') !== '1') { document.documentElement.classList.add('transparent'); document.body.classList.add('transparent'); }
+  stage.update({ logo: role === 'audience', bg: { type: 'gradient', id: 'midnight' }, stream: { bg: 'transparent', layout: 'lower' } });
+  const st = document.getElementById('st');
+  let pin = q.get('pin') || sessionStorage.getItem('rohi-pin') || '';
+  let conn;
+  function go() {
+    conn = ROHI.connect('screen', (m) => {
+      if (m.t === 'state') { stage.off = (m.ts || Date.now()) - Date.now(); stage.update(m.s); }
+    }, (s, why) => {
+      st.classList.toggle('on', s !== 'open'); st.textContent = s === 'open' ? '' : s === 'denied' ? 'PIN needed' : 'Reconnecting to ROHI…';
+      if (s === 'denied') { document.getElementById('pin').classList.add('on'); document.getElementById('pe').textContent = why === 'Too many tries' ? 'Too many wrong tries. Wait a few minutes, then try again.' : why === 'PIN changed' ? 'The PIN was changed. Enter the new one.' : pin ? 'That PIN did not work.' : ''; }
+      if (s === 'open' && pin) sessionStorage.setItem('rohi-pin', pin);
+    }, pin);
+  }
+  document.getElementById('pf').addEventListener('submit', (e) => { e.preventDefault(); pin = document.getElementById('pv').value.trim(); document.getElementById('pin').classList.remove('on'); conn && conn.close(); go(); });
+  go();
+}

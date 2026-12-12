@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' data: blob:; font-src 'self' data: blob:; connect-src 'self' blob: data: https://huggingface.co https://*.huggingface.co https://*.hf.co; object-src 'none'; base-uri 'self'; form-action 'self'; manifest-src 'self'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ROHI</title>
+<meta name="description" content="ROHI (Ray Of Hope International): church presentation for Nepali, Romanized Nepali and English worship songs and the Bible. One Platform. Every Language. One Purpose.">
+<link rel="stylesheet" href="shared/fonts.css">
+<link rel="stylesheet" href="shared/stage.css">
+<link rel="stylesheet" href="operator.css">
+</head>
+<body>
+<div class="app">
+  <header class="top">
+    <div class="brand"><svg viewBox="0 0 64 64" aria-hidden="true"><defs><linearGradient id="bg1" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#C4B5FD"/><stop offset="1" stop-color="#7C6FD0"/></linearGradient></defs><path d="M32 4 L58 32 L32 60 L6 32Z" fill="none" stroke="url(#bg1)" stroke-width="4"/><path d="M32 16v32M20 28h24" stroke="#fff" stroke-width="4.5" stroke-linecap="round"/></svg><div><b>ROHI</b><i>One Platform. Every Language. One Purpose.</i></div></div>
+    <div class="pills">
+      <button class="pill" id="pAud" title="Audience screen"><span class="d"></span>Audience</button>
+      <button class="pill" id="pStage" title="Stage display"><span class="d"></span>Stage</button>
+      <button class="pill" id="pStream" title="Livestream output"><span class="d"></span>Stream</button>
+      <button class="pill" id="pRemote" title="Phone remotes"><span class="d"></span><span id="pRemoteT">Remote</span></button>
+      <button class="pill vpill" id="pVoice" title="Voice is listening for Bible verses. Click to stop." hidden><span class="d"></span>Voice</button>
+    </div>
+    <span class="sp"></span>
+    <div class="clears">
+      <button id="cAll" title="Clear everything from the screen">Clear all <kbd>F1</kbd></button>
+      <button id="cText" title="Hide the words, keep the background">Text <kbd>F2</kbd></button>
+      <button id="cBg" title="Hide the background">Background <kbd>F3</kbd></button>
+      <button id="cLt" title="Hide the lower third">Lower third <kbd>F4</kbd></button>
+      <button id="cLogo" title="Show the logo screen">Logo <kbd>F5</kbd></button>
+      <button id="cBlack" class="red" title="Fade the screen to black">Black <kbd>B</kbd></button>
+    </div>
+    <span class="save" id="save">Loading…</span>
+    <button class="ic" id="helpBtn" title="Keyboard shortcuts">?</button>
+  </header>
+
+  <!-- LEFT -->
+  <section class="left panel glass">
+    <nav class="tabs" id="ltabs"><button data-t="svc">Service</button><button data-t="bible">Bible</button><button data-t="media">Media</button><button data-t="roman" title="Nepali lyrics to Romanized Nepali">Romanize</button></nav>
+    <!-- Service: the Library holds anything; the Playlist holds the songs for Sunday -->
+    <nav class="stabs" id="stabs" aria-label="Service"><button data-t="lib">Library</button><button data-t="plan">Playlist</button></nav>
+
+    <div class="pane" id="t-plan">
+      <div class="row nw"><select id="planSel" aria-label="Playlist"></select></div>
+      <div class="g2" style="grid-template-columns:minmax(0,1fr) 140px"><input id="planName" aria-label="Playlist name" placeholder="Sunday Worship"><input id="planDate" type="date" aria-label="Service date"></div>
+      <div class="row"><button class="sm" id="planNew">New</button><button class="sm" id="planCopy">Copy to next week</button><button class="sm danger" id="planDel">Delete</button></div>
+      <div class="small mute" id="planInfo"></div>
+      <ol class="plist" id="plan" aria-label="Playlist songs"></ol>
+      <div class="row"><button class="sm pri" id="addSong">+ Song</button><button class="sm" id="addImport" title="Songs from PowerPoint, Word, PDF or text files">Import songs…</button></div>
+      <div id="pick" class="stack hide" style="flex:none"><input id="pickQ" type="search" placeholder="Find a song to add" aria-label="Find a song to add"><div class="list" id="pickList" style="max-height:200px"></div></div>
+    </div>
+
+    <div class="pane hide" id="t-lib">
+      <input id="libQ" type="search" placeholder="Search title, number or lyrics  (Ctrl+F)" aria-label="Search songs">
+      <div class="chips" id="libCats"></div>
+      <div class="list" id="lib" style="flex:1"></div>
+      <div class="row"><button class="sm pri" id="newSong">+ New song</button><button class="sm" id="pasteSong">Paste lyrics</button><button class="sm" id="importTxt">Import .txt</button><span class="sp"></span><button class="sm" id="libShare" title="Same songs on Windows and Mac">Share…</button><button class="sm" id="libBackup" title="Save a backup of all songs, plans and settings">Backup</button><button class="sm" id="libRestore" title="Load a backup">Restore</button></div>
+      <div class="row"><button class="sm" id="addAnn">+ Announcement</button><button class="sm" id="addScripture">+ Bible verses</button><button class="sm" id="addMedia">+ Picture or video</button></div>
+      <div class="small mute"><b>+</b> puts a song in the Playlist. You can also drag it onto <b>Playlist</b>.</div>
+    </div>
+
+    <div class="pane hide" id="t-bible">
+      <div class="g3"><select id="bv0" aria-label="Main version"></select><select id="bv1" aria-label="Second version"></select><select id="bv2" aria-label="Third version"></select></div>
+      <div class="row nw"><input id="bRef" placeholder="John 3:16-18 · यूहन्ना ३:१६ · Ps 23" aria-label="Reference"><button id="bGo">Go</button><button id="vBtn" class="vbtn" title="Voice: listen for Bible verses (Nepali and English) and show them" aria-pressed="false">🎤<span> Voice</span></button><button id="vSetBtn" class="vset-btn" title="Voice settings" aria-label="Voice settings" aria-expanded="false">▾</button></div>
+      <div class="vbar" id="vBar" hidden>
+        <div class="vtop"><span class="vdot" id="vDot"></span><b id="vState">Voice is off</b><span class="vmeter"><i id="vLevel"></i></span><button class="sm" id="vClose" title="Hide" aria-label="Hide voice bar">✕</button></div>
+        <div class="vheard" id="vHeard" aria-live="polite"></div>
+        <div class="vlast" id="vLast" aria-live="polite"></div>
+        <div class="vsug" id="vSug" hidden></div>
+        <div class="vopts" id="vOpts" hidden>
+          <label id="vEngRow" hidden>Listen with <select id="vEngine"><option value="browser">Browser speech · online</option><option value="whisper">On this computer · private</option></select></label>
+          <label>Language <select id="vLang"><option value="">Nepali + English</option><option value="ne">नेपाली · Nepali</option><option value="en">English</option></select></label>
+          <label class="chk"><input type="checkbox" id="vAuto"> Show the verse on screen at once</label>
+          <label id="vMicRow">Microphone <select id="vMic"><option value="">Computer’s microphone</option></select></label>
+          <label id="vModelRow">Speech model <select id="vModel"><option value="small">Standard · Nepali and English</option><option value="base">Fast · English only, quicker on older computers</option></select></label>
+          <p class="hint" id="vHint"></p>
+        </div>
+      </div>
+      <div class="bnav"><button id="bPrev" title="Previous chapter" aria-label="Previous chapter">‹</button><button class="bsel" id="bBookBtn" aria-label="Choose a book"><span id="bBookL">Book</span><i>▾</i></button><button class="bsel" id="bChapBtn" aria-label="Choose a chapter"><span>Chapter <b id="bChapL">1</b></span><i>▾</i></button><button id="bNext" title="Next chapter" aria-label="Next chapter">›</button></div>
+      <div class="bmain">
+        <div class="bpick" id="bPickBooks" hidden><input id="bBookQ" type="search" placeholder="Filter books" aria-label="Filter books"><div class="books" id="bBooks"></div></div>
+        <div class="chaps" id="bChaps" hidden></div>
+        <div class="small mute" id="bStat"></div>
+        <div class="list" id="bVerses"></div>
+        <div class="list" id="bHits" hidden></div>
+      </div>
+      <div class="row" id="bActs"><button class="sm pri" id="bAdd">Save to Library</button><button class="sm" id="bShow">Show now</button><button class="sm" id="bClear" title="Clear the verse selection">Clear</button></div>
+      <div class="row nw"><input id="bQ" type="search" placeholder="Search words (all chosen versions)" aria-label="Search words"><button class="sm" id="bFind">Find</button></div>
+      <details class="blic"><summary>Bible versions and licences</summary><div class="small mute" id="bLic"></div><button class="sm" id="bImport">Import licensed translation…</button></details>
+    </div>
+
+    <div class="pane hide scroll" id="t-roman">
+      <div class="small mute">Paste Nepali lyrics in Devanagari. Each line gets its Romanized line underneath, the way it shows on the screen. Leave a blank line between verses; a line like “कोरस” or “Chorus” names the next part.</div>
+      <textarea id="roIn" class="dev" rows="7" placeholder="मेरो आत्माले गाउँछ तिम्रो नाम" aria-label="Nepali lyrics"></textarea>
+      <div class="g2 rostyle">
+        <div><label for="roAa">आ as</label><select id="roAa"><option value="aa">aa (naam)</option><option value="a">a (nam)</option></select></div>
+        <div><label for="roChh">छ as</label><select id="roChh"><option value="ch">ch (gauncha)</option><option value="chh">chh (gaunchha)</option></select></div>
+        <div><label for="roWa">व as</label><select id="roWa"><option value="b">b (jiban)</option><option value="w">w (jiwan)</option><option value="v">v (jivan)</option></select></div>
+        <div><label for="roLong">ई ऊ as</label><select id="roLong"><option value="i">i u (Yeshu)</option><option value="ee">ee oo (Yeshoo)</option></select></div>
+      </div>
+      <div id="roOut" class="roout"></div>
+      <div id="roPrev" class="roprev"></div>
+      <div id="roSaveBox" class="stack hide" style="gap:8px;flex:none">
+        <div class="g2"><div><label for="roTitle">Song title</label><input id="roTitle" aria-describedby="roTitleRo"></div><div><label for="roCat">Category</label><select id="roCat"></select></div></div>
+        <div class="small mute" id="roTitleRo"></div>
+        <label class="row" style="margin:0"><input type="checkbox" id="roPlan" checked> Also add it to the Playlist</label>
+        <div class="row"><button class="sm pri" id="roSave">Save as song</button><button class="sm" id="roCopy" title="Nepali and Romanized lines together, for WhatsApp or a document">Copy both</button><button class="sm" id="roCopyR">Copy Romanized</button><span class="sp"></span><button class="sm" id="roClear">Clear</button></div>
+      </div>
+      <div class="rofill" id="roFill"></div>
+    </div>
+
+    <div class="pane hide scroll" id="t-media">
+      <div class="small mute">Motion backgrounds</div>
+      <div class="chips" id="pals"></div>
+      <div class="mgrid" id="motions"></div>
+      <div class="small mute">Still backgrounds</div>
+      <div class="mgrid" id="grads"></div>
+      <div class="row"><label style="margin:0">Solid colour</label><input type="color" id="solid" value="#101426" aria-label="Solid background colour"><button class="sm" id="solidSet">Use colour</button></div>
+      <div class="row"><span class="small mute sp">Your photos and videos</span><button class="sm pri" id="mediaImport">Import…</button></div>
+      <div class="mgrid" id="mediaGrid"></div>
+      <div class="small mute">Click to use as background. “+ Service” adds a full-screen media item (videos play with sound).</div>
+    </div>
+  </section>
+
+  <!-- CENTER -->
+  <section class="mid panel glass">
+    <div class="head">
+      <span class="badge" id="itKind"></span>
+      <h2 id="itTitle">Select an item</h2>
+      <div class="row">
+        <button class="sm" id="itToPlan">+ Playlist</button>
+        <button class="sm" id="itEdit">Edit <kbd>Ctrl+E</kbd></button>
+        <label class="row small mute twl" style="margin:0;gap:6px">Size <input type="range" id="tw" min="150" max="360" value="210" style="width:80px" aria-label="Thumbnail size"></label>
+      </div>
+    </div>
+    <div class="arrow" id="arrow"></div>
+    <div class="grid" id="grid"></div>
+    <div class="editor hide" id="editor"></div>
+  </section>
+
+  <!-- RIGHT -->
+  <section class="right panel glass">
+    <div class="mons">
+      <div class="mon"><div class="cap"><span>Next</span><span id="pvLbl"></span></div><div id="pv"></div></div>
+      <div class="mon live"><div class="cap"><span>● Live</span><span id="lvLbl"></span></div><div id="lv"></div></div>
+    </div>
+    <div class="ctl">
+      <button id="prev" class="big">‹ Prev</button><button id="next" class="big pri">Next ›</button>
+    </div>
+    <div class="ctl trow" style="padding-top:0">
+      <label class="small mute" style="margin:0">Transition</label>
+      <select id="trType" style="width:auto"><option value="fade">Fade</option><option value="slide">Slide</option><option value="zoom">Zoom</option><option value="cut">Cut</option></select>
+      <select id="trMs" style="width:auto"><option value="250">0.25 s</option><option value="500">0.5 s</option><option value="800">0.8 s</option><option value="1200">1.2 s</option></select>
+      <label class="small mute" style="margin:0" for="per">Lines</label>
+      <select id="per" style="width:auto" aria-label="Lyric lines per slide"><option>1</option><option>2</option><option>3</option><option>4</option></select>
+    </div>
+    <nav class="tabs" id="rtabs"><button data-t="look">Look</button><button data-t="timer">Timers</button><button data-t="lt">Lower thirds</button><button data-t="msg">Stage msg</button><button data-t="screens">Screens</button><button data-t="remote">Remote</button></nav>
+
+    <div class="rp" id="r-look">
+      <div class="box"><h3>Languages on screen</h3><div class="row" id="langs"><button data-l="np">नेपाली</button><button data-l="ro">Romanized</button><button data-l="en">English</button></div></div>
+      <div class="box">
+        <h3>Text</h3>
+        <div class="g2"><div><label for="thFont">Font</label><select id="thFont"><option value="sans">Modern (Inter)</option><option value="serif">Classic (Serif)</option></select></div><div><label for="thPos">Position</label><select id="thPos"><option value="center">Centre</option><option value="lower">Lower</option><option value="top">Top</option></select></div></div>
+        <div><label for="thScale">Size <span id="thScaleV"></span></label><input type="range" id="thScale" min="0.6" max="1.6" step="0.05"></div>
+        <div class="row"><label style="margin:0">Colour</label><input type="color" id="thColor"><label class="row small" style="margin:0"><input type="checkbox" id="thShadow"> Shadow</label><label class="row small" style="margin:0"><input type="checkbox" id="thUpper"> UPPERCASE</label></div>
+        <div><label for="thDim">Background dimming <span id="thDimV"></span></label><input type="range" id="thDim" min="0" max="0.8" step="0.05"></div>
+      </div>
+      <div class="box"><h3>Logo screen <button class="sm" id="logoTest">Show logo</button></h3><div class="row nw"><div class="logoprev" id="thLogoPrev"></div><div class="stack" style="gap:6px"><button class="sm" id="logoPick">Change image…</button><button class="sm" id="logoClear">Remove image</button><button class="sm" id="logoRohi">Use ROHI picture</button></div></div><label class="row small" style="margin:0"><input type="checkbox" id="thLogoFull"> Fill the whole screen with the picture</label><input id="thLogo" placeholder="Text under the logo (optional)"><input id="thLogoSub" placeholder="Second line (optional)"><input type="file" id="fileLogo" accept="image/png,image/jpeg,image/webp,image/gif" hidden></div>
+    </div>
+
+    <div class="rp hide" id="r-timer">
+      <div class="box">
+        <h3>Timer</h3>
+        <div class="tval" id="tVal">0:00</div>
+        <div class="g2"><div><label for="tMode">Type</label><select id="tMode"><option value="countdown">Countdown</option><option value="until">Count down to a time</option><option value="stopwatch">Stopwatch (sermon)</option></select></div><div><label for="tLabel">Label</label><input id="tLabel" placeholder="e.g. Service starts in"></div></div>
+        <div id="tDurRow"><label for="tDur">Length (minutes:seconds)</label><div class="row nw"><input id="tDur" value="5:00" style="width:90px"><button class="sm" data-d="300">5 min</button><button class="sm" data-d="600">10 min</button><button class="sm" data-d="900">15 min</button><button class="sm" data-d="1800">30 min</button></div></div>
+        <div id="tUntilRow" class="hide"><label for="tUntil">Count down to</label><input id="tUntil" type="time" value="10:00"></div>
+        <div id="tLimRow" class="hide"><label for="tLim">Turn red after (minutes)</label><input id="tLim" type="number" min="0" value="30"></div>
+        <div class="row"><button class="pri" id="tStart">Start</button><button id="tPause">Pause</button><button id="tReset">Reset</button></div>
+        <label class="row small" style="margin:0"><input type="checkbox" id="tAud"> Show big countdown on the audience screen</label>
+        <div class="small mute">The stage display always shows the timer and the clock.</div>
+      </div>
+    </div>
+
+    <div class="rp hide" id="r-lt">
+      <div class="box">
+        <h3>Lower thirds <button class="sm" id="ltAdd">+ Add</button></h3>
+        <div class="stack" id="ltList"></div>
+        <div class="g2"><div><label for="ltStyle">Style</label><select id="ltStyle"><option value="glass">Glass</option><option value="solid">Solid</option><option value="minimal">Minimal</option></select></div><div><label for="ltAuto">Hide after</label><select id="ltAuto"><option value="0">Stay on</option><option value="8">8 seconds</option><option value="15">15 seconds</option><option value="30">30 seconds</option></select></div></div>
+        <div class="row"><label class="row small" style="margin:0"><input type="checkbox" id="ltAud"> Audience</label><label class="row small" style="margin:0"><input type="checkbox" id="ltStream"> Livestream</label></div>
+      </div>
+    </div>
+
+    <div class="rp hide" id="r-msg">
+      <div class="box">
+        <h3>Message to the stage display</h3>
+        <div class="small mute">Only the band and speaker see this.</div>
+        <textarea id="msgT" rows="2" placeholder="Type a message"></textarea>
+        <div class="row"><button class="pri" id="msgShow">Show</button><button id="msgHide">Hide</button></div>
+        <div class="chips" id="msgQuick"><button>Repeat chorus</button><button>One more time</button><button>Go to the ending</button><button>5 minutes left</button><button>Please wrap up</button><button>Microphone check</button></div>
+      </div>
+      <div class="box"><h3>Stage display</h3>
+        <label class="row small" style="margin:0"><input type="checkbox" id="stNext"> Show next slide</label>
+        <label class="row small" style="margin:0"><input type="checkbox" id="stClock"> Show clock</label>
+        <label class="row small" style="margin:0"><input type="checkbox" id="stTimer"> Show timer</label>
+        <div><label for="stScale">Text size</label><input type="range" id="stScale" min="0.7" max="1.5" step="0.05"></div>
+        <div class="mon"><div id="stPrev"></div></div>
+      </div>
+    </div>
+
+    <div class="rp hide" id="r-screens">
+      <div class="box"><h3>Displays <span class="row" style="gap:6px;margin:0"><button class="sm" id="dispFind" title="Check again for projectors and TVs">Find displays</button><button class="sm" id="identify">Identify</button></span></h3><div class="small mute" id="dispList"></div></div>
+      <div class="box" id="scrRoles"></div>
+      <div class="box"><h3>Livestream (OBS, vMix, Streamlabs)</h3>
+        <div class="g2"><div><label for="sLayout">Layout</label><select id="sLayout"><option value="lower">Lower-third lyrics</option><option value="full">Full screen</option></select></div><div><label for="sBg">Background</label><select id="sBg"><option value="transparent">Transparent (browser source)</option><option value="green">Green (chroma key)</option><option value="black">Black</option><option value="motion">Same as audience</option></select></div></div>
+        <div class="small mute">In OBS add a <b>Browser</b> source, width 1920, height 1080, with this address:</div>
+        <div class="url" id="obsUrl"></div>
+        <div class="row"><button class="sm" id="obsCopy">Copy address</button><button class="sm" id="obsOpen">Open in browser</button></div>
+        <div class="mon"><div id="streamPrev"></div></div>
+      </div>
+    </div>
+
+    <div class="rp hide" id="r-remote">
+      <div class="box">
+        <h3>Phone remote</h3>
+        <button class="pri cpbig" id="rConnect">Connect a phone…</button>
+        <div id="rApp" class="stack" style="gap:10px">
+          <div class="row nw" style="align-items:flex-start;gap:12px"><div class="qr" id="qr"></div><div class="stack" style="gap:6px"><div class="small mute">Connect the phone to the same Wi-Fi, then scan or open:</div><div class="url" id="rUrl"></div><div>PIN <b id="rPin" style="font-size:20px;letter-spacing:.15em"></b></div><div class="small mute" id="rCount"></div></div></div>
+          <div class="row"><select id="rAddr" style="width:auto;max-width:100%" aria-label="Network address"></select><button class="sm" id="rCopy">Copy address</button><button class="sm" id="rNewPin">New PIN</button></div>
+          <div class="small mute">A new PIN disconnects every phone. Other computers can also show the stage display at <span id="rStage"></span></div>
+        </div>
+        <div id="rWeb" class="stack hide" style="gap:10px"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- phone: one panel at a time -->
+  <nav class="mnav" id="mnav" aria-label="Sections"><button data-view="left">Songs</button><button data-view="mid">Slides</button><button data-view="right">Live</button><button id="mPrev" aria-label="Previous slide">‹</button><button id="mNext" class="pri" aria-label="Next slide">›</button></nav>
+</div>
+
+<!-- dialogs -->
+<div class="ovl" id="dlg"><div class="dlg" id="dlgBody"></div></div>
+<div class="toast" id="toast"><span id="toastT"></span><button class="sm" id="toastU">Undo</button></div>
+<input type="file" id="fileMedia" accept="image/*,video/mp4,video/webm,video/quicktime,.m4v" multiple hidden>
+<input type="file" id="fileTxt" accept=".txt,text/plain" multiple hidden>
+<input type="file" id="fileSvc" accept=".pptx,.ppsx,.pptm,.ppt,.docx,.docm,.doc,.pdf,.odp,.odt,.txt,.key,.pages" multiple hidden>
+<input type="file" id="fileBible" accept=".json,.txt,.tsv,.csv,.vpl" hidden>
+<input type="file" id="fileRestore" accept=".json,application/json" hidden>
+
+<script src="vendor/qrcode.js"></script>
+<script src="site.js"></script>
+<script src="coi.js"></script>
+<script src="shared/web-shim.js"></script>
+<script src="shared/core.js"></script>
+<script src="shared/voice.js"></script>
+<script src="voice-capture.js"></script>
+<script src="shared/seed.js"></script>
+<script src="shared/office-import.js"></script>
+<script src="shared/romanize.js"></script>
+<script src="operator.js"></script>
+</body>
+</html>

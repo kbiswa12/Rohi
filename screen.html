@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' data: blob:; font-src 'self' data: blob:; connect-src 'self' blob: data: https://huggingface.co https://*.huggingface.co https://*.hf.co; object-src 'none'; base-uri 'self'; form-action 'self'; manifest-src 'self'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ROHI Screen</title>
+<link rel="stylesheet" href="shared/fonts.css">
+<link rel="stylesheet" href="shared/stage.css">
+<style>
+html,body{margin:0;height:100%;background:#000;overflow:hidden;cursor:none}
+body.transparent,html.transparent{background:transparent}
+#s{position:absolute;inset:0}
+#pin{position:fixed;inset:0;display:none;place-items:center;background:#0B0F1A;color:#fff;font:16px Inter,system-ui,sans-serif;cursor:auto}
+#pin.on{display:grid}
+#pin form{display:grid;gap:12px;width:min(320px,90vw);text-align:center}
+#pin input{font-size:28px;text-align:center;letter-spacing:.3em;padding:10px;border-radius:12px;border:1px solid #444;background:#121829;color:#fff}
+#pin button{font-size:17px;padding:12px;border-radius:12px;border:0;background:#A78BFA;color:#140F2B;font-weight:700}
+#st{position:fixed;right:10px;bottom:8px;font:12px Inter,system-ui;color:#666;display:none}
+#st.on{display:block}
+</style>
+</head>
+<body>
+<div id="s"></div>
+<div id="st"></div>
+<div id="pin"><form id="pf"><b style="font-size:22px">ROHI</b><span>Enter the remote PIN shown on the presentation computer</span><input id="pv" inputmode="numeric" maxlength="6" autocomplete="off" aria-label="PIN"><button>Connect</button><span id="pe" style="color:#F0516A"></span></form></div>
+<script src="site.js"></script>
+<script src="coi.js"></script>
+<script src="shared/web-shim.js"></script>
+<script src="shared/core.js"></script>
+<script src="screen.js"></script>
+</body>
+</html>
