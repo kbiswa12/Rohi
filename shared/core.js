@@ -532,6 +532,80 @@
   }
   R.Stage = Stage;
 
+  /* ---- one output screen: the slides plus that screen's own settings from Screen Setup ----
+     The live state carries outs[screen id] = { name, off, color, adj, pin, key, delay } for every screen, and ident
+     (show screen names) and tp (a test pattern) for all of them. The corner pin and colour apply to everything shown. */
+  R.SCREEN_ID = /^(audience|stage|stream)(?:-([2-9]))?$/;
+  R.TESTS = { grid: 'Alignment grid', bars: 'Colour bars', grey: 'Greyscale steps', text: 'Sharp text', white: 'Solid white', black: 'Solid black' };
+  R.KEYS = { off: 'Off: slides as they are', black: 'Text over black', green: 'Text over green (chroma key)', blue: 'Text over blue (chroma key)', matte: 'Key signal: white text on black, for a video mixer' };
+  const PIN0 = [[0, 0], [1, 0], [1, 1], [0, 1]];
+  // the CSS transform that takes a w×h box onto the quad q (top-left, top-right, bottom-right, bottom-left, in pixels)
+  R.pinMatrix = (w, h, q) => {
+    const [[x0, y0], [x1, y1], [x2, y2], [x3, y3]] = q; const sx = x0 - x1 + x2 - x3, sy = y0 - y1 + y2 - y3;
+    let a, b, c = x0, d, e, f = y0, g = 0, k = 0;
+    if (Math.abs(sx) < 1e-9 && Math.abs(sy) < 1e-9) { a = x1 - x0; b = x2 - x1; d = y1 - y0; e = y2 - y1; }
+    else {
+      const dx1 = x1 - x2, dx2 = x3 - x2, dy1 = y1 - y2, dy2 = y3 - y2, det = dx1 * dy2 - dx2 * dy1; if (Math.abs(det) < 1e-9) return '';
+      g = (sx * dy2 - dx2 * sy) / det; k = (dx1 * sy - sx * dy1) / det;
+      a = x1 - x0 + g * x1; b = x3 - x0 + k * x3; d = y1 - y0 + g * y1; e = y3 - y0 + k * y3;
+    }
+    const n = (v) => (Number.isFinite(v) ? +v.toFixed(9) : 0);
+    return `matrix3d(${n(a / w)},${n(d / w)},0,${n(g / w)},${n(b / h)},${n(e / h)},0,${n(k / h)},0,0,1,0,${n(c)},${n(f)},0,1)`;
+  };
+  R.cleanPin = (p) => (Array.isArray(p) && p.length === 4 && p.every((x) => Array.isArray(x) && x.length === 2 && x.every((v) => Number.isFinite(+v)))
+    ? p.map((x) => x.map((v) => Math.max(-0.5, Math.min(1.5, +v)))) : null);
+  R.pinIsFlat = (p) => !p || p.every((x, i) => Math.abs(x[0] - PIN0[i][0]) < 1e-4 && Math.abs(x[1] - PIN0[i][1]) < 1e-4);
+  function testPattern(kind) {
+    if (kind === 'grid') {
+      let l = ''; for (let i = 1; i < 16; i++) l += `<line x1="${i * 100}" y1="0" x2="${i * 100}" y2="900"/>`; for (let i = 1; i < 9; i++) l += `<line x1="0" y1="${i * 100}" x2="1600" y2="${i * 100}"/>`;
+      return `<svg viewBox="0 0 1600 900" preserveAspectRatio="none" style="width:100%;height:100%;display:block;background:#000"><g stroke="#888" stroke-width="2" vector-effect="non-scaling-stroke">${l}</g><g stroke="#fff" stroke-width="3" fill="none" vector-effect="non-scaling-stroke"><rect x="2" y="2" width="1596" height="896"/><line x1="0" y1="0" x2="1600" y2="900"/><line x1="1600" y1="0" x2="0" y2="900"/><line x1="800" y1="0" x2="800" y2="900" stroke="#A78BFA"/><line x1="0" y1="450" x2="1600" y2="450" stroke="#A78BFA"/><ellipse cx="800" cy="450" rx="400" ry="400"/></g></svg>`;
+    }
+    if (kind === 'bars') return '<div class="tp-row">' + ['#bfbfbf', '#bfbf00', '#00bfbf', '#00bf00', '#bf00bf', '#bf0000', '#0000bf'].map((c) => `<i style="background:${c}"></i>`).join('') + '</div>';
+    if (kind === 'grey') return '<div class="tp-row">' + Array.from({ length: 11 }, (_, i) => { const v = Math.round(i * 25.5); return `<i style="background:rgb(${v},${v},${v});color:${i > 5 ? '#000' : '#fff'}">${i * 10}%</i>`; }).join('') + '</div>';
+    if (kind === 'text') return '<div class="tp-text">' + [1.2, 1.8, 2.6, 3.8, 5.5].map((s) => `<p style="font-size:${s}cqw">ROHI Worship 0123456789 · अ आ इ ई उ ऊ क ख ग घ १२३</p>`).join('') + '</div>';
+    if (kind === 'white' || kind === 'black') return `<div style="position:absolute;inset:0;background:${kind === 'white' ? '#fff' : '#000'}"></div>`;
+    return '';
+  }
+  class Output {
+    constructor(host, role, opts = {}) {
+      this.host = host; this.role = role; this.sid = R.SCREEN_ID.test(opts.sid || '') ? opts.sid : ''; this.title = opts.title || '';
+      host.classList.add('ro'); host.innerHTML = '<div class="ro-in"><div class="ro-st"></div><div class="ro-fill"></div><div class="ro-tp"></div><div class="ro-id"></div></div>';
+      this.inner = host.querySelector('.ro-in'); this.fill = host.querySelector('.ro-fill'); this.tp = host.querySelector('.ro-tp'); this.idEl = host.querySelector('.ro-id');
+      this.stage = new Stage(host.querySelector('.ro-st'), role, { window: opts.window, thumb: opts.thumb });
+      this.c = null; this.tpKey = ''; this.timers = new Set();
+      if (window.ResizeObserver) { this.ro = new ResizeObserver(() => this.applyPin()); this.ro.observe(host); }
+    }
+    set off(v) { this.stage.off = v; }
+    get off() { return this.stage.off; }
+    destroy() { if (this.ro) this.ro.disconnect(); for (const t of this.timers) clearTimeout(t); this.stage.destroy(); this.host.innerHTML = ''; }
+    // cfg: this screen's settings (from the live state, or given by Screen Setup's preview)
+    update(s, cfg) {
+      s = s || {}; const c = cfg !== undefined ? cfg : this.sid ? (s.outs || {})[this.sid] || null : null; this.apply(c, s);
+      const d = c ? Math.max(0, Math.min(60, Math.round(+c.delay || 0))) : 0;
+      if (!d) { this.stage.update(s); return; }
+      const t = setTimeout(() => { this.timers.delete(t); this.stage.update(s); }, (d * 1000) / 60); this.timers.add(t); // video delay, in frames at 60 per second
+    }
+    apply(c, s) {
+      this.c = c; const a = (c && c.adj) || {};
+      const b = +a.b || 100, ct = +a.c || 100, sa = a.s == null ? 100 : +a.s;
+      this.inner.style.filter = b === 100 && ct === 100 && sa === 100 ? '' : `brightness(${b / 100}) contrast(${ct / 100}) saturate(${sa / 100})`;
+      const color = c && /^#[0-9a-f]{6}$/i.test(c.color || '') ? c.color : '';
+      this.fill.style.background = c && c.off ? '#000' : color; this.fill.classList.toggle('on', !!(c && (c.off || color)));
+      const sr = this.stage.root; for (const k of Object.keys(R.KEYS)) sr.classList.toggle('k-' + k, k !== 'off' && !!c && c.key === k);
+      const tp = s.tp && R.TESTS[s.tp.kind] && (s.tp.sid === 'all' || (this.sid && s.tp.sid === this.sid)) ? s.tp.kind : '';
+      if (tp !== this.tpKey) { this.tpKey = tp; this.tp.innerHTML = testPattern(tp); this.tp.classList.toggle('on', !!tp); }
+      const showId = !!s.ident && !!this.sid; this.idEl.classList.toggle('on', showId);
+      if (showId) this.idEl.innerHTML = `<b>${R.esc((c && c.name) || 'Screen')}</b><span>${R.esc(c && c.title ? c.title : this.title)}</span>`;
+      this.pin = c ? R.cleanPin(c.pin) : null; this.applyPin();
+    }
+    applyPin() {
+      const w = this.host.clientWidth, h = this.host.clientHeight;
+      if (!this.pin || R.pinIsFlat(this.pin) || !(w > 0 && h > 0)) { this.inner.style.transform = ''; return; }
+      this.inner.style.transformOrigin = '0 0'; this.inner.style.transform = R.pinMatrix(w, h, this.pin.map(([x, y]) => [x * w, y * h]));
+    }
+  }
+  R.Output = Output;
+
   /* ---------- live connection for screens and remotes ---------- */
   R.connect = (role, onMsg, onStatus, pin) => {
     if (G.ROHI_WEB_CONNECT) return G.ROHI_WEB_CONNECT(role, onMsg, onStatus);

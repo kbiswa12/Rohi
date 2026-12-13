@@ -92,3 +92,24 @@
 .st-msg.on{display:block}
 @keyframes pulse{50%{opacity:.75}}
 @media (prefers-reduced-motion:reduce){.st-msg{animation:none}}
+/* One output screen (Screen Setup): its slides, screen colour, test pattern and name, inside the corner pin */
+.ro{position:relative;overflow:hidden} /* no colour of its own: the livestream page stays see-through for OBS */
+.ro-in{position:absolute;inset:0;container-type:size}
+.ro-st{position:absolute;inset:0}
+.ro-fill,.ro-tp,.ro-id{position:absolute;inset:0;display:none}
+.ro-fill.on,.ro-tp.on{display:block}
+.ro-tp{background:#000;color:#fff;font-family:Inter,"Noto Sans Devanagari",system-ui,sans-serif}
+.ro-tp .tp-row{display:flex;height:100%}
+.ro-tp .tp-row i{flex:1;display:grid;align-items:end;justify-items:center;padding-bottom:3cqh;font:600 2cqw/1 Inter,system-ui,sans-serif;font-style:normal}
+.ro-tp .tp-text{display:grid;align-content:center;gap:2cqh;height:100%;padding:0 4cqw}
+.ro-tp .tp-text p{margin:0;white-space:nowrap;overflow:hidden}
+.ro-id.on{display:grid;place-content:center;text-align:center;gap:1.5cqh;background:rgba(11,15,26,.82);color:#fff;border:1cqh solid #A78BFA;font-family:Inter,system-ui,sans-serif}
+.ro-id b{font-size:11cqw;line-height:1}
+.ro-id span{font-size:4cqw;color:#C4B5FD;font-weight:600}
+/* keys: only the words, over one colour (or as a white-on-black key signal for a video mixer) */
+.rs:is(.k-black,.k-green,.k-blue,.k-matte) :is(.rs-bg,.rs-media,.rs-dim,.rs-logo){display:none!important}
+.rs.k-black,.rs.k-matte{background:#000!important}
+.rs.k-green{background:#00b140!important}
+.rs.k-blue{background:#0047bb!important}
+.rs.k-matte .cl :is(p,span,h1,div),.rs.k-matte .rs-lt *{color:#fff!important;text-shadow:none!important;opacity:1!important}
+.rs.k-matte .rs-lt *{background:transparent!important;border-color:transparent!important}

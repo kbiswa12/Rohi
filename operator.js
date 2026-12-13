@@ -17,10 +17,11 @@
   /* ================= web: this window is a projector screen =================
      The link opened again with #audience, #stage or #stream (Screens → Copy link) shows that output and follows
      the ROHI window in another window of the same browser. The controls never start here, so nothing is saved. */
-  const SCREEN_ROLE = !N && /^#(audience|stage|stream)$/.test(location.hash) ? location.hash.slice(1) : '';
-  if (SCREEN_ROLE) { projectorWindow(SCREEN_ROLE); return; }
-  function projectorWindow(role) {
-    const name = { audience: 'Audience', stage: 'Stage display', stream: 'Livestream' }[role];
+  const SCREEN_SID = !N && R.SCREEN_ID.test(location.hash.slice(1)) ? location.hash.slice(1) : ''; // #audience, #audience-2 … (a screen of Screen Setup)
+  if (SCREEN_SID) { projectorWindow(SCREEN_SID); return; }
+  function projectorWindow(sid) {
+    const role = sid.split('-')[0], num = +(sid.split('-')[1] || 1);
+    const name = { audience: 'Audience', stage: 'Stage display', stream: 'Livestream' }[role] + (num > 1 ? ' · Screen ' + num : '');
     document.title = 'ROHI · ' + name;
     document.documentElement.style.cssText = 'height:100%;background:#000';
     document.body.className = ''; document.body.style.cssText = 'margin:0;height:100%;background:#000;overflow:hidden;display:block';
@@ -38,7 +39,7 @@
       <div id="pjIdle" role="status" hidden style="${card};top:50%;transform:translate(-50%,-50%);padding:22px 26px"><b style="font-size:20px">Connected to the ROHI controls</b>
         <p style="margin:10px 0 0">Nothing is on screen yet: in the controls, double-click a slide or press&nbsp;→.</p></div>
       <div id="pjHint" style="${card};bottom:18px;padding:10px 16px;opacity:0;pointer-events:none"><button id="pjFull" style="${btn}">Full screen</button><span style="margin:0 8px">or press ${fsKey}. Click or move the mouse to see this again.</span><button id="pjCtl2" style="${lnk}">Use this window for the controls</button></div>`;
-    const st = new R.Stage($('s'), role, { window: true });
+    const st = new R.Output($('s'), role, { window: true, sid, title: name });
     st.update({ logo: role === 'audience', bg: { type: 'gradient', id: 'midnight' }, stream: { bg: 'transparent', layout: 'lower' } });
     let live = false, shown = false, hideT = 0;
     const hint = $('pjHint');
@@ -54,8 +55,8 @@
     $('pjFull').onclick = (ev) => { ev.stopPropagation(); goFull(); };
     document.addEventListener('click', () => { if (live && !fsEl()) goFull(); showHint(); });
     document.addEventListener('mousemove', showHint); onFs(showHint);
-    addEventListener('hashchange', () => { if (location.hash.slice(1) !== role) location.reload(); });
-    R.connect('screen:' + role, (m) => {
+    addEventListener('hashchange', () => { if (location.hash.slice(1) !== sid) location.reload(); });
+    R.connect('screen:' + sid, (m) => {
       if (m.t !== 'state') return;
       st.off = (m.ts || Date.now()) - Date.now(); st.update(m.s);
       if (!live) { live = true; $('pjWait').remove(); showHint(); }
@@ -174,9 +175,39 @@
   const ui = {
     lt: LS('ltab') || 'plan', rt: LS('rtab') || 'look', sel: null, live: null, edit: false,
     black: false, clear: false, clearBg: false, logo: false, lt3: { on: false }, msg: { on: false, text: '' },
-    timer: null, libCat: '', libQ: '', bSel: new Set(), bHit: 0, bLast: 0, clients: { screen: 0, remote: 0 }, screens: {}, displays: [],
+    timer: null, libCat: '', libQ: '', bSel: new Set(), bHit: 0, bLast: 0, clients: { screen: 0, remote: 0 }, screens: {}, displays: [], ident: false, tp: null,
   };
   ui.sel = plan().items[0] || lib.songs[0]?.id;
+  /* ================= Screen Setup =================
+     Each output (Audience, Stage display, Livestream) has one or more screens, switched on and off together. A screen has
+     its own display and full screen or window (desktop app) or projector window (web), screen colour, colour adjustment,
+     corner pin, key and video delay. Screen windows read their settings from the live state (outs), so changes show at once. */
+  const OUT_ROLES = [['audience', 'Audience'], ['stage', 'Stage display'], ['stream', 'Livestream']];
+  const ROLE_NAME = Object.fromEntries(OUT_ROLES);
+  const newScreen = (r, n) => ({ id: n === 1 ? r : r + '-' + n, name: 'Screen ' + n, disp: null, target: 'full', web: 'tab', colorOn: false, color: '#1f6feb', adj: { b: 100, c: 100, s: 100 }, pin: null, key: 'off', delay: 0 });
+  function outputs() {
+    const st = S(); if (!st.outputs || typeof st.outputs !== 'object') st.outputs = {};
+    for (const [r] of OUT_ROLES) {
+      let g = st.outputs[r];
+      if (!g || typeof g !== 'object' || !Array.isArray(g.list)) { g = st.outputs[r] = { on: !N, list: [] }; const d = (st.screenDisp || {})[r]; g.list.push(newScreen(r, 1)); if (N && d != null) g.list[0].disp = d; }
+      g.list = g.list.filter((x, i, a) => x && typeof x === 'object' && R.SCREEN_ID.test(x.id) && x.id.split('-')[0] === r && a.findIndex((y) => y && y.id === x.id) === i);
+      if (!g.list.some((x) => x.id === r)) g.list.unshift(newScreen(r, 1)); // Screen 1 always there: the Screens tab buttons and #audience links use it
+      g.list.sort((a, b) => (+(a.id.split('-')[1] || 1)) - (+(b.id.split('-')[1] || 1)));
+    }
+    return st.outputs;
+  }
+  const scrById = (sid) => { const g = outputs()[String(sid).split('-')[0]]; return g ? g.list.find((x) => x.id === sid) || null : null; };
+  const clampN = (v, lo, hi, d) => (v !== '' && v != null && Number.isFinite(+v) ? Math.max(lo, Math.min(hi, +v)) : d);
+  function outsState() {
+    const out = {}; const o = outputs();
+    for (const [r, t] of OUT_ROLES) for (const x of o[r].list) {
+      const a = x.adj || {};
+      out[x.id] = { name: String(x.name || '').slice(0, 40), title: t, off: !N && !o[r].on, color: x.colorOn && /^#[0-9a-f]{6}$/i.test(x.color || '') ? x.color : '',
+        adj: { b: clampN(a.b, 20, 200, 100), c: clampN(a.c, 20, 200, 100), s: clampN(a.s, 0, 200, 100) }, pin: R.cleanPin(x.pin), key: R.KEYS[x.key] ? x.key : 'off', delay: Math.round(clampN(x.delay, 0, 60, 0)) };
+    }
+    return out;
+  }
+  const ss = { open: false, sel: 'audience', tab: 'out', pv: null, tpOpen: false };
   { const c = S().timerCfg; ui.timer = { mode: c.mode, dur: c.dur, label: c.label, target: c.until, limit: c.lim * 60, running: false, remain: c.dur * 1000, elapsed: 0, audience: false }; }
 
   function packSlide(sl) { if (!sl) return null; const { key, ai, locked, ...rest } = sl; return rest; }
@@ -206,6 +237,7 @@
       v: 1, slide: packSlide(sl), next: np && np.id === ui.live?.id ? packSlide(nsl) : null, itemTitle: lit ? titleOf(lit) : '', nextItemTitle: np && np.id !== ui.live?.id ? titleOf(item(np.id)) : nxtItem,
       black: ui.black, clear: ui.clear, clearBg: ui.clearBg, logo: ui.logo, bg: st.bg, theme: st.theme, transition: st.transition,
       lt: { ...ui.lt3, style: st.ltStyle, aud: st.ltAud, stream: st.ltStream }, timer: ui.timer, msg: ui.msg, stream: st.stream, stageCfg: st.stageCfg, rc: remoteCatalog(),
+      outs: outsState(), ident: !!ui.ident, tp: ui.tp || null, // Screen Setup: each screen's settings, Identify Screens, test pattern
     };
   }
   const conn = R.connect('operator', onServer, (s) => { if (s !== 'open') ui.clients = { screen: 0, remote: 0 }; renderPills(); });
@@ -219,7 +251,7 @@
       pvStage.update({ ...s, slide: packSlide(slideAt(np)), black: false, clear: false, logo: false, timer: { ...s.timer, audience: false }, transition: { type: 'cut' } });
       $('pvLbl').textContent = np ? titleOf(item(np.id)) + ' · ' + (slideAt(np)?.label || '') : 'End of service';
       $('lvLbl').textContent = ui.live ? titleOf(item(ui.live.id)) + ' · ' + (s.slide?.label || '') : 'Nothing live';
-      stPrev && stPrev.update(s); streamPrev && streamPrev.update(s); present && present.st.update(s);
+      stPrev && stPrev.update(s); streamPrev && streamPrev.update(s); present && present.st.update(s); ss.pv && ss.pv.update(s);
       markLive(); renderClears();
     });
   }
@@ -269,7 +301,7 @@
 
   /* ================= server messages (remote commands) ================= */
   function onServer(m) {
-    if (m.t === 'clients') { const was = JSON.stringify(ui.clients.roles || {}); ui.clients = m.n; renderPills(); if (ui.rt === 'remote') $('rCount').textContent = remoteCountText(); if (ui.rt === 'screens' && JSON.stringify(m.n.roles || {}) !== was) renderScreens(); cpStatus(); return; }
+    if (m.t === 'clients') { const was = JSON.stringify(ui.clients.roles || {}), wasS = JSON.stringify(ui.clients.sids || {}); ui.clients = m.n; renderPills(); if (ui.rt === 'remote') $('rCount').textContent = remoteCountText(); if (ui.rt === 'screens' && JSON.stringify(m.n.roles || {}) !== was) renderScreens(); if (JSON.stringify(m.n.sids || {}) !== wasS) ssRefresh(); cpStatus(); return; }
     if (m.t === 'reload') { mergeFromDisk(); return; }
     if (m.t === 'pinGuess') { toast('Someone on the Wi-Fi is guessing the phone remote PIN. New phone logins are paused for 5 minutes; phones already connected keep working. If this keeps happening, change the PIN under Phone Remote.', null, 20000); return; }
     if (m.t !== 'cmd') return; const c = m.c || {};
@@ -1512,6 +1544,7 @@
   // the Claude link: this same link with #audience (or #stage, #stream), opened in a second window of this browser, is the projector screen
   const PROJ_LINK = FRAMED && !SITE && /^https:\/\//.test(window.ROHI_WEB_LINK || '') ? window.ROHI_WEB_LINK : '';
   const projURL = (r) => PROJ_LINK + '#' + r;
+  const MACW = MAC || (!N && /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent)); // a Mac, in the app or a browser
   const WEB_SCREEN_HELP = PROJ_LINK ? `<b style="color:var(--ink)">Slides on the projector, controls on this laptop:</b><ol style="margin:6px 0 8px;padding-left:20px;color:var(--ink)">
     <li>Connect the projector and make it a separate screen: on a Mac open <b>System Settings → Displays</b>, click the projector and set <b>Use as: Extended display</b>; on Windows press <b>Windows key + P</b> → <b>Extend</b>.</li>
     <li>Click <b>Open projector window</b> on Audience below. It opens in a new tab: drag that tab out of the browser window and onto the projector. If nothing opens, click <b>Copy link</b>, open a new window of this browser (<b>⌘N</b> on a Mac, <b>Ctrl+N</b> on Windows), paste the link into the address bar and press <b>Return</b>.</li>
@@ -1541,7 +1574,7 @@
     $('dispList').innerHTML = N ? ui.displays.map((d) => `<div>${d.index}. ${e(d.label)} · ${d.bounds.width}×${d.bounds.height}${d.primary ? ' · main' : ''}${d.operator ? ' · this window' : ''}</div>`).join('') + ('<div style="margin-top:6px;color:var(--ink)">' + (MAC ? 'macOS' : 'Windows') + ' reports <b>' + ui.displays.length + ' display' + (ui.displays.length === 1 ? '' : 's') + '</b>.</div>' + (ui.displays.length < 2 ? (MAC ? '<div style="margin-top:4px;color:var(--ink)">To get Display 2: plug in the projector or TV, open <b>System Settings → Displays</b>, click the projector and set <b>Use as: Extended display</b> (not Mirror). It appears here within a few seconds.</div>' : '<div style="margin-top:4px;color:var(--ink)">To get Display 2: plug in the projector or TV, press <b>Windows key + P</b> and choose <b>Extend</b> (not Duplicate). It appears here within a few seconds.</div>') : '')) : FRAMED ? WEB_SCREEN_HELP : `<b style="color:var(--ink)">To pick which screen shows each output</b>, use the ROHI Windows or Mac app: Screens → choose <b>Display 2</b> (your projector or TV) → <b>Full screen</b>. Browsers do not let a web page choose a display.<br><br><b style="color:var(--ink)">In this browser:</b><br>1. Connect the projector and press <b>Windows key + P</b> → <b>Extend</b>.<br>2. Click <b>Open in a new window</b> below.<br>3. Drag that new window onto the projector screen and press <b>F11</b> for full screen.<br>Or use <b>Show full screen here</b> if the projector shows the same picture as this laptop (Duplicate).`;
     $('identify').disabled = !N; $('identify').style.display = $('dispFind').style.display = N ? '' : 'none'; // the desktop app only
     const scr = ui.screens || {};
-    const defDisp = (role) => { const ext = ui.displays.find((d) => !d.operator); const saved = (S().screenDisp || {})[role]; return ui.displays.find((d) => d.id === saved)?.id ?? (role === 'audience' && ext ? ext.id : ui.displays[0]?.id); };
+    const defDisp = (role) => { const ext = ui.displays.find((d) => !d.operator); const saved = outputs()[role].list[0].disp; return ui.displays.find((d) => d.id === saved)?.id ?? (role === 'audience' && ext ? ext.id : ui.displays[0]?.id); };
     $('scrRoles').innerHTML = '<h3>Output screens</h3>' + ROLES.map(([r, t, d]) => { const s = scr[r] || {}; const nw = N ? 0 : (ui.clients.roles || {})[r] || 0; return `<div class="scr-role" data-r="${r}"><div class="row"><b>${t}</b><span class="sp"></span><span class="st ${s.open || nw ? 'on' : ''}">${s.open ? '● On' + (s.fullscreen ? ' · full screen' : ' · window') : nw ? '● On · ' + (nw === 1 ? 'a window follows' : nw + ' windows follow') : 'Off'}</span></div><div class="small mute">${d}</div>
       ${N ? `<div class="row nw"><select data-disp aria-label="${t} display">${ui.displays.map((x) => `<option value="${x.id}" ${x.id === defDisp(r) ? 'selected' : ''}>Display ${x.index}${x.label && !/^Display \d/.test(x.label) ? ' · ' + e(x.label) : ''}${x.operator ? ' (this one)' : ''}</option>`).join('')}</select><button class="sm pri" data-open="fullscreen">Full screen</button><button class="sm" data-open="window">Window</button><button class="sm danger" data-close ${s.open ? '' : 'disabled'}>Off</button></div>` : `<div class="row pj"><button class="sm pri" data-here>Show full screen here</button>${FRAMED ? (PROJ_LINK ? `<a class="sm pjlink" data-out href="${e(projURL(r))}" target="_blank" rel="noopener">Open projector window</a><button class="sm" data-copy="${r}">Copy link</button>` : '') : `<button class="sm" data-tab="screen.html?role=${r}${r === 'stream' ? '&window=1' : ''}">Open in a new window</button>`}</div>`}</div>`; }).join('');
     const st = S().stream; $('sLayout').value = st.layout; $('sBg').value = st.bg;
@@ -1556,8 +1589,8 @@
     if (ev.target.closest('[data-copy]')) { try { await navigator.clipboard.writeText(projURL(r)); toast('Link copied. Open a new window of this browser (' + (/Mac/.test(navigator.platform) ? '⌘N' : 'Ctrl+N') + '), paste it into the address bar and press Return.', null, 9000); } catch { dialog(`<h2>Copy this link</h2><div class="small" style="line-height:1.6">Select it, copy it, then paste it into a new window of this browser.</div><div class="cpurl cplink" style="user-select:all">${e(projURL(r))}</div><div class="row"><span class="sp"></span><button id="pjX">Close</button></div>`, () => { $('pjX').onclick = closeDlg; }); } return; }
     if (!N) return;
     const o = ev.target.closest('[data-open]');
-    if (o) { const id = +row.querySelector('[data-disp]').value; S().screenDisp = { ...(S().screenDisp || {}), [r]: id }; dirty(); ui.screens = await N.openScreen(r, id, o.dataset.open); renderScreens(); toast(row.querySelector('b').textContent + ' is on'); }
-    if (ev.target.closest('[data-close]')) { ui.screens = await N.closeScreen(r); renderScreens(); }
+    if (o) { const id = +row.querySelector('[data-disp]').value; const g = outputs()[r]; Object.assign(g.list[0], { disp: id, target: o.dataset.open === 'window' ? 'window' : 'full' }); g.on = true; dirty(); ui.screens = await N.openScreen(r, id, o.dataset.open); pushLive(); renderScreens(); toast(row.querySelector('b').textContent + ' is on'); }
+    if (ev.target.closest('[data-close]')) { ui.screens = await N.closeScreen(r); const g = outputs()[r]; if (!g.list.some((x) => ui.screens?._s?.[x.id])) { g.on = false; dirty(); } renderScreens(); renderPills(); }
   });
   $('identify').onclick = () => N && N.identify();
   $('dispFind').onclick = async () => { await renderScreens(); toast(N ? 'Found ' + ui.displays.length + ' display' + (ui.displays.length === 1 ? '' : 's') : 'Choosing a display needs the ROHI Windows app'); };
@@ -1569,17 +1602,200 @@
   const copy = async (t) => { try { await navigator.clipboard.writeText(t); toast('Copied'); } catch { toast('Copy failed: select the address and copy it'); } };
   $('obsCopy').onclick = () => copy($('obsUrl').textContent);
   $('obsOpen').onclick = () => (N ? N.openExternal($('obsUrl').textContent) : window.open($('obsUrl').textContent, '_blank'));
-  if (N) { N.on('screens', (s) => { ui.screens = s; renderPills(); if (ui.rt === 'screens') renderScreens(); }); N.on('displays', (d) => { ui.displays = d; if (ui.rt === 'screens') renderScreens(); }); }
+  if (N) { N.on('screens', (s) => { ui.screens = s; renderPills(); if (ui.rt === 'screens') renderScreens(); ssRefresh(); }); N.on('displays', (d) => { ui.displays = d; ssRefresh(); if (ui.rt === 'screens') renderScreens(); }); }
 
   /* full-screen output inside this window (browser use, or a single screen) */
   let present = null;
+  /* Screen Setup window (Screens tab → Screen Setup…, or ⌘D / Ctrl+D in the desktop app) */
+  const dispOf = (x) => (x && x.disp != null ? ui.displays.find((d) => d.id === x.disp) || null : null);
+  const px = (d) => [Math.round(d.bounds.width * (d.scale || 1)), Math.round(d.bounds.height * (d.scale || 1))];
+  const scrLive = (sid) => (N ? !!ui.screens?._s?.[sid]?.open : ((ui.clients.sids || {})[sid] || 0) > 0);
+  function scrSub(x) {
+    if (!N) return x.web === 'here' ? 'This screen' : 'Projector window';
+    const d = dispOf(x); if (!d) return x.disp != null ? 'Display not connected' : 'No display chosen';
+    const [w, h] = px(d); return `${w} × ${h} · Display ${d.index}`;
+  }
+  // desktop app: open or close this screen's window to match its settings
+  async function applyScreen(x) {
+    if (!N) return; const g = outputs()[x.id.split('-')[0]]; const d = dispOf(x);
+    if (g.on && d) ui.screens = await N.openScreen(x.id, d.id, x.target === 'window' ? 'window' : 'fullscreen');
+    else if (ui.screens?._s?.[x.id]) ui.screens = await N.closeScreen(x.id);
+  }
+  async function toggleGroup(r, on) {
+    const g = outputs()[r]; g.on = on; dirty();
+    if (N && on) { // a screen with no display yet gets the projector (any display but the one with these controls)
+      const ext = ui.displays.find((d) => !d.operator);
+      for (const x of g.list) if (!dispOf(x) && ext) x.disp = ext.id;
+      if (!g.list.some((x) => dispOf(x))) toast(`Choose a display for ${ROLE_NAME[r]}: click its screen, then Output. ${MAC ? 'On a Mac, set the projector to Use as: Extended display in System Settings → Displays.' : 'Press Windows key + P → Extend to add the projector.'}`, null, 9000);
+    }
+    if (N) for (const x of g.list) await applyScreen(x);
+    pushLive(); renderSS(); if (ui.rt === 'screens') renderScreens(); renderPills();
+  }
+  function addScreen(r) {
+    const g = outputs()[r]; let n = 2; while (g.list.some((x) => x.id === r + '-' + n)) n++; if (n > 9) return;
+    const x = newScreen(r, n); g.list.push(x); outputs(); dirty(); ss.sel = x.id; ss.tab = 'out';
+    if (N) { const used = new Set(g.list.map((y) => y.disp)); const free = ui.displays.find((d) => !d.operator && !used.has(d.id)); if (free) x.disp = free.id; applyScreen(x).then(() => { renderSS(); renderPills(); }); }
+    pushLive(); renderSS();
+  }
+  async function removeScreen(sid) {
+    const x = scrById(sid); if (!x || !/-/.test(sid)) return; const r = sid.split('-')[0]; const g = outputs()[r];
+    if (N && ui.screens?._s?.[sid]) ui.screens = await N.closeScreen(sid);
+    g.list = g.list.filter((y) => y.id !== sid); dirty(); ss.sel = r; pushLive(); renderSS(); renderPills();
+  }
+  let identT = 0;
+  function setIdent(on) {
+    ui.ident = !!on; clearTimeout(identT); if (on) identT = setTimeout(() => setIdent(false), 30000);
+    if (N) N.identify(!!on); pushLive(); const t = $('ssIdent'); if (t) t.checked = ui.ident;
+  }
+  function setTest(tp) { ui.tp = tp; pushLive(); ssSide(); }
+  function openSS(sid) {
+    if (sid && scrById(sid)) ss.sel = sid; ss.open = true; ss.tpOpen = false;
+    $('ss').classList.add('on'); renderSS(); if (N) N.displays().then((d) => { ui.displays = d; if (ss.open) renderSS(); });
+  }
+  function closeSS() {
+    if (!ss.open) return; ss.open = false; $('ss').classList.remove('on'); if (ss.pv) { ss.pv.destroy(); ss.pv = null; }
+    if (ui.ident) setIdent(false); if (ui.tp) setTest(null); // identify and test patterns are only for setting up
+    if (ui.rt === 'screens') renderScreens();
+  }
+  function ssSideHTML() {
+    const o = outputs();
+    return OUT_ROLES.map(([g, t]) => `<div class="ss-g"><div class="ss-gh"><label class="tgl" title="${t}: on or off"><input type="checkbox" data-on="${g}" ${o[g].on ? 'checked' : ''} aria-label="${t} on"><span></span></label><b>${t}</b><button class="ic sm" data-add="${g}" title="Add a screen to ${t}" aria-label="Add a screen to ${t}" ${o[g].list.length >= 8 ? 'disabled' : ''}>+</button></div>`
+      + o[g].list.map((x) => `<button class="ss-s ${x.id === ss.sel ? 'sel' : ''}" data-sid="${x.id}"><span class="dot ${scrLive(x.id) ? 'on' : ''}" title="${scrLive(x.id) ? 'Showing' : 'Not showing'}"></span><span class="ss-st"><b>${e(x.name || 'Screen')}</b><small>${e(scrSub(x))}</small></span>${ui.tp && (ui.tp.sid === 'all' || ui.tp.sid === x.id) ? '<span class="ss-tag">test</span>' : ''}</button>`).join('') + '</div>').join('');
+  }
+  function ssSide() { if (ss.open && $('ssGroups')) $('ssGroups').innerHTML = ssSideHTML(); }
+  function ssRefresh() { // a status changed: redraw, but leave a field being typed in alone
+    if (!ss.open) return; const f = document.activeElement;
+    if (!(f && $('ss').contains(f) && f.matches('input,select'))) { renderSS(); return; }
+    ssSide(); const x = scrById(ss.sel); const st = $('ssStat'); if (x && st) st.innerHTML = ssStatus(x);
+  }
+  function ssStatus(x) {
+    const r = x.id.split('-')[0]; const g = outputs()[r];
+    if (N) { const s = ui.screens?._s?.[x.id]; const d = dispOf(x); return s?.open ? `<span class="okc">● On</span> · ${s.fullscreen ? 'full screen' : 'in a window'} on Display ${ui.displays.find((y) => y.id === s.displayId)?.index ?? '?'}` : !g.on ? `Off · switch ${ROLE_NAME[r]} on at the left` : !d ? 'Off · choose a display' : 'Off'; }
+    if (!g.on) return `Off · ${ROLE_NAME[r]} is switched off, so its windows show black`;
+    if (x.web === 'here') return 'Shows on this screen when you click Show full screen here';
+    const n = (ui.clients.sids || {})[x.id] || 0; return n ? `<span class="okc">● On</span> · ${n === 1 ? 'a window follows' : n + ' windows follow'}` : 'No projector window open yet';
+  }
+  function ssBodyHTML(x) {
+    const r = x.id.split('-')[0];
+    const delay = `<div class="ss-delay"><label for="ssDelay">Video delay</label><input id="ssDelay" type="number" min="0" max="60" step="1" data-k="delay" value="${+x.delay || 0}"><span>frames</span><span class="small mute">Holds this screen back (60 frames = 1 second) to line up with a delayed video feed or LED wall.</span></div>`;
+    if (ss.tab === 'color') {
+      const a = { b: 100, c: 100, s: 100, ...(x.adj || {}) };
+      return [['b', 'Brightness', 20, 200], ['c', 'Contrast', 20, 200], ['s', 'Saturation', 0, 200]].map(([k, t, lo, hi]) => `<div class="ss-sl"><label for="ssA${k}">${t}</label><input id="ssA${k}" type="range" min="${lo}" max="${hi}" step="1" data-adj="${k}" value="${+a[k]}"><output id="ssO${k}">${+a[k]}%</output></div>`).join('')
+        + '<div class="row"><button class="sm" data-act="adj0">Reset colour</button></div><div class="small mute">Match two projectors side by side, or calm a very bright LED screen. <b>Screen colour</b> (top right) fills this screen with one colour, to see exactly where the picture lands.</div>';
+    }
+    if (ss.tab === 'pin') {
+      const p = R.cleanPin(x.pin) || [[0, 0], [1, 0], [1, 1], [0, 1]];
+      return '<div class="small mute">When the projector is not square to the wall, drag the four corners in the picture above until the slides fit the screen exactly. Use the arrow boxes for small steps.</div><div class="ss-pins">'
+        + ['Top left', 'Top right', 'Bottom right', 'Bottom left'].map((t, i) => `<div><label>${t}</label><div class="row nw"><span class="small mute">X</span><input type="number" step="0.5" data-pin="${i}.0" value="${+(p[i][0] * 100).toFixed(1)}" aria-label="${t} across, percent"><span class="small mute">Y</span><input type="number" step="0.5" data-pin="${i}.1" value="${+(p[i][1] * 100).toFixed(1)}" aria-label="${t} down, percent"><span class="small mute">%</span></div></div>`).join('')
+        + `</div><div class="row"><button class="sm" data-act="pin0">Reset corners</button><button class="sm" data-act="pingrid">${ui.tp && ui.tp.kind === 'grid' && ui.tp.sid === x.id ? 'Hide the grid' : 'Show the alignment grid on this screen'}</button></div>`;
+    }
+    if (ss.tab === 'key') {
+      return `<div><label for="ssKey">Key</label><select id="ssKey" data-k="key">${Object.entries(R.KEYS).map(([k, t]) => `<option value="${k}" ${x.key === k ? 'selected' : ''}>${t}</option>`).join('')}</select></div><div class="small mute">A key shows only the words, so a video mixer (ATEM, vMix, OBS) can lay them over the camera picture. Use green or blue with a chroma keyer. <b>Key signal</b> is white words on black for a mixer's luma key; send the slides on another screen as the fill.</div>`;
+    }
+    // Output
+    if (N) {
+      const d = dispOf(x); const ds = ui.displays;
+      const opts = `<option value="">None</option>` + ds.map((y) => { const [w, h] = px(y); return `<option value="${y.id}" ${x.disp === y.id ? 'selected' : ''}>Display ${y.index} · ${e(y.label)} · ${w} × ${h}${y.operator ? ' · the ROHI controls are here' : ''}</option>`; }).join('') + (x.disp != null && !d ? `<option value="${x.disp}" selected>A display that is not connected now</option>` : '');
+      const info = d ? (() => { const [w, h] = px(d); return `<dl class="ss-info"><dt>Name</dt><dd>${e(d.label)}${d.primary ? ' · main display' : ''}</dd><dt>Size</dt><dd>${w} × ${h}${d.scale && d.scale !== 1 ? ` (${d.bounds.width} × ${d.bounds.height} points)` : ''}</dd>${d.hz ? `<dt>Refresh</dt><dd>${d.hz} Hz</dd>` : ''}${d.depth ? `<dt>Colour</dt><dd>${d.depth}-bit</dd>` : ''}<dt>Status</dt><dd id="ssStat">${ssStatus(x)}</dd></dl>`; })()
+        : `<dl class="ss-info"><dt>Status</dt><dd id="ssStat">${ssStatus(x)}</dd></dl><div class="small mute">${ds.length < 2 ? (MAC ? 'Only one display is connected. Plug in the projector or TV, then in <b>System Settings → Displays</b> set it to <b>Use as: Extended display</b>. It appears here within a few seconds.' : 'Only one display is connected. Plug in the projector or TV and press <b>Windows key + P → Extend</b>. It appears here within a few seconds.') : 'Choose the display this screen shows on.'}</div>`;
+      return `<div class="g2"><div><label for="ssDisp">Output</label><select id="ssDisp" data-k="disp">${opts}</select></div><div><label for="ssTarget">Output target</label><select id="ssTarget" data-k="target"><option value="full" ${x.target !== 'window' ? 'selected' : ''}>Full screen</option><option value="window" ${x.target === 'window' ? 'selected' : ''}>Window</option></select></div></div>${info}`
+        + `<div class="row"><button class="sm pri" data-act="open" ${d ? '' : 'disabled'}>${scrLive(x.id) ? 'Open again' : 'Show now'}</button><button class="sm" data-act="close" ${scrLive(x.id) ? '' : 'disabled'}>Close</button>${/-/.test(x.id) ? '<span class="sp"></span><button class="sm danger" data-act="remove">Remove this screen</button>' : ''}</div>` + delay;
+    }
+    const tabLink = PROJ_LINK ? `<a class="sm pjlink" data-out href="${e(projURL(x.id))}" target="_blank" rel="noopener">Open projector window</a><button class="sm" data-act="copy">Copy link</button>` : FRAMED ? '' : `<button class="sm" data-tab="screen.html?role=${r}&sid=${x.id}${r === 'stream' ? '&window=1' : ''}">Open in a new window</button>`;
+    return `<div class="g2"><div><label for="ssWeb">Output</label><select id="ssWeb" data-k="web"><option value="tab" ${x.web !== 'here' ? 'selected' : ''}>Projector window (a new ${FRAMED ? 'tab' : 'window'} of this browser)</option><option value="here" ${x.web === 'here' ? 'selected' : ''}>This screen (full screen here)</option></select></div><div><label>Output target</label><div class="ss-fixed">Full screen: click the window, or press ${MACW ? 'Ctrl + ⌘ + F' : 'F11'}</div></div></div>`
+      + `<dl class="ss-info"><dt>Size</dt><dd>The size of the window it shows in</dd><dt>Status</dt><dd id="ssStat">${ssStatus(x)}</dd></dl>`
+      + `<div class="row">${x.web === 'here' ? '<button class="sm pri" data-act="here">Show full screen here</button>' : tabLink}${/-/.test(x.id) ? '<span class="sp"></span><button class="sm danger" data-act="remove">Remove this screen</button>' : ''}</div>`
+      + (x.web === 'here' ? '' : `<div class="small mute">${FRAMED ? 'Drag the new tab out of the browser window and onto the projector. ' : ''}Both windows must be in the same browser on this computer.</div>`) + delay;
+  }
+  function pvAspect(x) { const d = N ? dispOf(x) : null; if (d) { const [w, h] = px(d); return w / h; } return 16 / 9; }
+  function renderSS() {
+    if (!ss.open) return; const x = scrById(ss.sel) || outputs().audience.list[0]; ss.sel = x.id; const r = x.id.split('-')[0];
+    const d = N ? dispOf(x) : null; const sz = d ? px(d).join(' × ') : N ? 'No display chosen' : 'Projector window';
+    const ar = pvAspect(x); const H = 190; const W = Math.round(H * ar);
+    const p = R.cleanPin(x.pin) || [[0, 0], [1, 0], [1, 1], [0, 1]];
+    if (ss.pv) { ss.pv.destroy(); ss.pv = null; }
+    $('ssBody').innerHTML = `<div class="ss-main"><aside class="ss-side"><div class="ss-groups" id="ssGroups">${ssSideHTML()}</div>
+      <div class="ss-foot"><label class="row nw ss-idl"><span>Identify Screens</span><span class="sp"></span><span class="tgl"><input type="checkbox" id="ssIdent" ${ui.ident ? 'checked' : ''} aria-label="Identify Screens"><span></span></span></label>
+      <button id="ssTpBtn" aria-expanded="${ss.tpOpen}">Test Patterns…</button>${ss.tpOpen ? ssTpHTML() : ''}</div></aside>
+      <section class="ss-det"><div class="ss-hd"><div class="ss-hn"><input class="ss-name" data-k="name" maxlength="40" value="${e(x.name || '')}" aria-label="Screen name"><div class="small mute">${e(ROLE_NAME[r])} · ${e(sz)}</div></div><span class="sp"></span>
+        <label class="row nw ss-col"><input type="checkbox" data-k="colorOn" ${x.colorOn ? 'checked' : ''}> Screen colour</label><input type="color" class="ss-sw" data-k="color" value="${/^#[0-9a-f]{6}$/i.test(x.color || '') ? x.color : '#1f6feb'}" aria-label="Screen colour"></div>
+        <div class="ss-pv"><div class="ss-pvbox" id="ssBox" style="width:${W}px;max-width:100%;aspect-ratio:${ar.toFixed(4)}"><div class="ss-pvo" id="ssPv"></div>${ss.tab === 'pin' ? p.map(([a, b], i) => `<span class="ss-h" data-c="${i}" style="left:${(a * 100).toFixed(2)}%;top:${(b * 100).toFixed(2)}%" title="Drag this corner"></span>`).join('') : ''}</div><div class="ss-pvl">${e(d ? d.label : N ? 'No display' : x.web === 'here' ? 'This screen' : 'Projector window')}</div></div>
+        <nav class="tabs ss-tabs">${[['out', 'Output'], ['color', 'Colour'], ['pin', 'Corner pin'], ['key', 'Key']].map(([k, t]) => `<button data-sst="${k}" class="${ss.tab === k ? 'on' : ''}">${t}</button>`).join('')}</nav>
+        <div class="ss-tab">${ssBodyHTML(x)}</div></section></div>`;
+    ss.pv = new R.Output($('ssPv'), r, { thumb: true, sid: x.id, title: ROLE_NAME[r] }); ss.pv.update(liveState());
+  }
+  function ssTpHTML() {
+    const cur = ui.tp || { kind: 'grid', sid: 'all' };
+    return `<div class="ss-tp" id="ssTp"><b>Test patterns</b><div><label for="ssTpK">Pattern</label><select id="ssTpK">${Object.entries(R.TESTS).map(([k, t]) => `<option value="${k}" ${cur.kind === k ? 'selected' : ''}>${t}</option>`).join('')}</select></div>
+      <div><label for="ssTpS">Show on</label><select id="ssTpS"><option value="all">Every screen</option>${OUT_ROLES.flatMap(([r, t]) => outputs()[r].list.map((x) => `<option value="${x.id}" ${cur.sid === x.id ? 'selected' : ''}>${t} · ${e(x.name)}</option>`)).join('')}</select></div>
+      <div class="row"><button class="sm pri" id="ssTpGo">Show</button><button class="sm" id="ssTpStop" ${ui.tp ? '' : 'disabled'}>Stop</button><span class="sp"></span><button class="sm" id="ssTpX">Close</button></div><div class="small mute">The pattern replaces the slides on those screens until you click Stop or close Screen Setup.</div></div>`;
+  }
+  function ssSet(k, v) { // one setting of the selected screen changed
+    const x = scrById(ss.sel); if (!x) return; x[k] = v; dirty(); pushLive();
+    if (N && (k === 'disp' || k === 'target')) applyScreen(x).then(() => { renderSS(); renderPills(); });
+  }
+  $('ss').addEventListener('click', async (ev) => {
+    const t = ev.target; const x = scrById(ss.sel);
+    if (t === $('ss') || t.closest('#ssX')) { closeSS(); return; }
+    const sb = t.closest('[data-sid]'); if (sb) { ss.sel = sb.dataset.sid; ss.tpOpen = false; renderSS(); return; }
+    const add = t.closest('[data-add]'); if (add) { addScreen(add.dataset.add); return; }
+    const tb = t.closest('[data-sst]'); if (tb) { ss.tab = tb.dataset.sst; renderSS(); return; }
+    if (t.closest('#ssTpBtn')) { ss.tpOpen = !ss.tpOpen; renderSS(); return; }
+    if (t.closest('#ssTpX')) { ss.tpOpen = false; renderSS(); return; }
+    if (t.closest('#ssTpGo')) { setTest({ kind: $('ssTpK').value, sid: $('ssTpS').value }); renderSS(); return; }
+    if (t.closest('#ssTpStop')) { setTest(null); renderSS(); return; }
+    const a = t.closest('[data-act]'); if (!a || !x) return;
+    const k = a.dataset.act;
+    if (k === 'open' && N) { const g = outputs()[x.id.split('-')[0]]; if (!g.on) { g.on = true; dirty(); } await applyScreen(x); pushLive(); renderSS(); renderPills(); }
+    if (k === 'close' && N) { ui.screens = await N.closeScreen(x.id); renderSS(); renderPills(); }
+    if (k === 'remove') removeScreen(x.id);
+    if (k === 'here') { const sid = x.id; closeSS(); presentHere(sid.split('-')[0], sid); }
+    if (k === 'copy') { try { await navigator.clipboard.writeText(projURL(x.id)); toast('Link copied. Open a new window of this browser (' + (MACW ? '⌘N' : 'Ctrl+N') + '), paste it into the address bar and press Return.', null, 9000); } catch { toast('Copy failed. The link is: ' + projURL(x.id), null, 12000); } }
+    if (k === 'adj0') { x.adj = { b: 100, c: 100, s: 100 }; dirty(); pushLive(); renderSS(); }
+    if (k === 'pin0') { x.pin = null; dirty(); pushLive(); renderSS(); }
+    if (k === 'pingrid') { setTest(ui.tp && ui.tp.kind === 'grid' && ui.tp.sid === x.id ? null : { kind: 'grid', sid: x.id }); renderSS(); }
+  });
+  $('ss').addEventListener('input', (ev) => {
+    const t = ev.target; const x = scrById(ss.sel); if (!x) return;
+    if (t.dataset.adj) { x.adj = { b: 100, c: 100, s: 100, ...(x.adj || {}), [t.dataset.adj]: +t.value }; $('ssO' + t.dataset.adj).textContent = t.value + '%'; dirty(); pushLive(); return; }
+    if (t.dataset.pin) { const [i, j] = t.dataset.pin.split('.').map(Number); const v = clampN(t.value, -50, 150, null); if (v == null) return; const p = R.cleanPin(x.pin) || [[0, 0], [1, 0], [1, 1], [0, 1]]; p[i][j] = v / 100; x.pin = p; dirty(); pushLive(); placeHandles(); return; }
+    if (t.dataset.k === 'name') { x.name = t.value.slice(0, 40); dirty(); pushLive(); const sb = $('ssGroups').querySelector(`[data-sid="${x.id}"] b`); if (sb) sb.textContent = x.name || 'Screen'; return; }
+    if (t.dataset.k === 'color') { x.color = t.value; if (!x.colorOn) { x.colorOn = true; const c = $('ssBody').querySelector('[data-k=colorOn]'); if (c) c.checked = true; } dirty(); pushLive(); }
+  });
+  $('ss').addEventListener('change', (ev) => {
+    const t = ev.target;
+    if (t.dataset.on) { toggleGroup(t.dataset.on, t.checked); return; }
+    if (t.id === 'ssIdent') { setIdent(t.checked); return; }
+    const k = t.dataset.k; if (!k || k === 'name' || k === 'color') return;
+    if (k === 'colorOn') return ssSet('colorOn', t.checked);
+    if (k === 'disp') { ssSet('disp', t.value === '' ? null : +t.value); renderSS(); return; }
+    if (k === 'target') { ssSet('target', t.value === 'window' ? 'window' : 'full'); return; }
+    if (k === 'web') { ssSet('web', t.value === 'here' ? 'here' : 'tab'); renderSS(); return; }
+    if (k === 'key') { ssSet('key', R.KEYS[t.value] ? t.value : 'off'); return; }
+    if (k === 'delay') { const v = Math.round(clampN(t.value, 0, 60, 0)); t.value = v; ssSet('delay', v); }
+  });
+  // corner pin: drag the corners of the preview
+  function placeHandles() { const x = scrById(ss.sel); const p = R.cleanPin(x && x.pin) || [[0, 0], [1, 0], [1, 1], [0, 1]]; for (const h of $('ssBody').querySelectorAll('.ss-h')) { const [a, b] = p[+h.dataset.c]; h.style.left = (a * 100).toFixed(2) + '%'; h.style.top = (b * 100).toFixed(2) + '%'; } }
+  $('ss').addEventListener('pointerdown', (ev) => {
+    const h = ev.target.closest('.ss-h'); if (!h) return; ev.preventDefault(); const i = +h.dataset.c; const box = $('ssBox').getBoundingClientRect(); const x = scrById(ss.sel); if (!x) return;
+    try { h.setPointerCapture(ev.pointerId); } catch {}
+    const move = (e2) => {
+      const p = R.cleanPin(x.pin) || [[0, 0], [1, 0], [1, 1], [0, 1]];
+      p[i] = [Math.max(-0.5, Math.min(1.5, (e2.clientX - box.left) / box.width)), Math.max(-0.5, Math.min(1.5, (e2.clientY - box.top) / box.height))].map((v) => Math.round(v * 1000) / 1000);
+      x.pin = p; dirty(); pushLive(); placeHandles();
+      for (const j of [0, 1]) { const f = $('ssBody').querySelector(`[data-pin="${i}.${j}"]`); if (f) f.value = +(p[i][j] * 100).toFixed(1); }
+    };
+    const up = () => { h.removeEventListener('pointermove', move); h.removeEventListener('pointerup', up); h.removeEventListener('pointercancel', up); };
+    h.addEventListener('pointermove', move); h.addEventListener('pointerup', up); h.addEventListener('pointercancel', up);
+  });
+  $('ssOpen').onclick = () => openSS();
   // nothing on the output: no live slide, logo, black, lower third, message or timer
   const nothingShown = () => !ui.live && !ui.logo && !ui.black && !ui.lt3.on && !ui.msg.on && !(ui.timer && ui.timer.audience);
-  function presentHere(role) {
+  function presentHere(role, sid) {
     closePresent(); if (nothingShown()) step(1); // open on words, not an empty background
     const ov = document.createElement('div'); ov.className = 'present';
     ov.innerHTML = '<div class="pst"></div><div class="phint">Click or → for next · ← back · B black · Esc to return</div>'; document.body.appendChild(ov);
-    const st = new R.Stage(ov.querySelector('.pst'), role, { window: true }); present = { ov, st }; st.update(liveState());
+    const st = new R.Output(ov.querySelector('.pst'), role, { window: true, sid: sid || role, title: ROLE_NAME[role] }); present = { ov, st }; st.update(liveState());
     ov.addEventListener('dblclick', closePresent); ov.addEventListener('click', (ev) => { if (!ev.target.closest('.phint')) step(1); });
     reqFs(ov).catch(() => {});
     setTimeout(() => ov.classList.add('quiet'), 3500);
@@ -1833,11 +2049,12 @@
     'new-song': newSong, 'new-plan': newPlan, 'import-songs': () => $('fileTxt').click(), 'import-service': () => { setLTab('plan'); $('fileSvc').click(); }, 'import-bible': () => { setLTab('bible'); $('bImport').click(); }, 'import-media': () => $('fileMedia').click(),
     export: exportLib, restore: restoreLib, share: () => shareDlg(), find: () => { setLTab('lib'); $('libQ').focus(); $('libQ').select(); },
     next: () => step(1), prev: () => step(-1), 'clear-all': act.clearAll, 'clear-text': () => act.clearText(), 'clear-bg': act.clearBg, 'clear-lt': act.clearLt, logo: () => act.logo(), black: () => act.black(),
-    screens: () => setRTab('screens'), shortcuts, remote: () => connectPhone(),
+    screens: () => openSS(), shortcuts, remote: () => connectPhone(),
   };
   if (N) N.on('menu', (a) => menu[a] && menu[a]());
   document.addEventListener('keydown', (ev) => {
     if ($('dlg').classList.contains('on')) return;
+    if (ss.open) { if (ev.key === 'Escape') { ev.preventDefault(); if (ss.tpOpen) { ss.tpOpen = false; renderSS(); } else closeSS(); } return; }
     if (present && ev.key === 'Escape') { closePresent(); return; }
     const typing = ev.target.matches('input,textarea,select,[contenteditable]');
     const k = ev.key, mod = ev.ctrlKey || ev.metaKey;
@@ -1864,6 +2081,12 @@
   function renderAll() { renderLeft(); renderCenter(); renderRight(); renderClears(); renderPills(); pushLive(); }
   await Promise.all([loadVersionList(), loadMedia(), loadInfo()]);
   if (N) { ui.screens = await N.screens(); ui.displays = await N.displays(); }
+  // desktop app: outputs left on last time come back on their displays (never over the display with these controls)
+  if (N) {
+    let n = 0;
+    for (const [r] of OUT_ROLES) { const g = outputs()[r]; if (!g.on) continue; for (const x of g.list) { const d = dispOf(x); if (d && !d.operator && !ui.screens?._s?.[x.id]) { ui.screens = await N.openScreen(x.id, d.id, x.target === 'window' ? 'window' : 'fullscreen'); n++; } } }
+    if (n) { renderPills(); setTimeout(() => toast(`${n === 1 ? 'One screen is' : n + ' screens are'} on again, as you left them (Screens → Screen Setup).`, null, 7000), 1500); }
+  }
   setView(['left', 'mid', 'right'].includes(LS('view')) ? LS('view') : 'mid'); setLTab(ui.lt); setRTab(ui.rt); renderCenter(); renderClears(); renderPills(); pushLive();
   if (ui0.migrated || ui0.logo) dirty();
   if (fresh) toast('Welcome to ROHI. Your Sunday songs are ready in Service → Playlist.');

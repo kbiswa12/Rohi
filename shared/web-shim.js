@@ -110,7 +110,8 @@
     const me = Math.random().toString(36).slice(2); let last = null; const peers = new Map(); let sent = '';
     let room = null, seq = 0, opPeer = '', opSeen = 0;
     // a projector window (screen:audience …) follows this browser's tabs, and Claude's room when tabs can't reach each other
-    const SCREEN = /^screen:(\w+)$/.exec(role)?.[1] || ''; let bcAt = 0;
+    const SID = /^(?:audience|stage|stream)(?:-[2-9])?$/; // a screen of Screen Setup: audience, audience-2 …
+    const SCREEN = [/^screen:(.+)$/.exec(role)?.[1] || ''].filter((x) => SID.test(x))[0] || ''; let bcAt = 0;
     const seen = []; const fresh = (cid) => { if (!cid) return true; if (seen.includes(cid)) return false; seen.push(cid); if (seen.length > 200) seen.shift(); return true; };
     const post = (m) => { try { chan && chan.postMessage(m); } catch {} };
     if (chan) chan.addEventListener('message', (e) => {
@@ -122,13 +123,14 @@
       } else if (m.t === 'state') { bcAt = Date.now(); onMsg(m); }
     });
     const roomRemotes = () => (room ? room.peers().filter((p) => !p.sameTab && p.presence && p.presence.role === 'remote') : []);
-    const roomScreens = () => (room ? room.peers().filter((p) => !p.sameTab && p.presence && p.presence.role === 'screen' && /^(audience|stage|stream)$/.test(String(p.presence.r || ''))) : []);
+    const roomScreens = () => (room ? room.peers().filter((p) => !p.sameTab && p.presence && p.presence.role === 'screen' && SID.test(String(p.presence.r || ''))) : []);
     function count() {
       const now = Date.now(); for (const [k, v] of peers) if (now - v.at > 9000) peers.delete(k);
-      const n = { screen: 0, remote: 0, roles: {} }; // roles: which outputs have a window following (screen:audience …)
-      for (const v of peers.values()) { n[v.role === 'remote' ? 'remote' : 'screen']++; const r = /^screen:(\w+)$/.exec(v.role || ''); if (r) n.roles[r[1]] = (n.roles[r[1]] || 0) + 1; }
+      const n = { screen: 0, remote: 0, roles: {}, sids: {} }; // which outputs (roles) and which screens (sids) have a window following
+      const add = (sid) => { const r = sid.split('-')[0]; n.roles[r] = (n.roles[r] || 0) + 1; n.sids[sid] = (n.sids[sid] || 0) + 1; };
+      for (const v of peers.values()) { n[v.role === 'remote' ? 'remote' : 'screen']++; const r = /^screen:(.+)$/.exec(v.role || ''); if (r && SID.test(r[1])) add(r[1]); }
       for (const p of roomRemotes()) if (!peers.has(String(p.presence.bc || ''))) n.remote++; // the same phone may be here twice
-      for (const p of roomScreens()) if (!peers.has(String(p.presence.bc || ''))) { const r = String(p.presence.r); n.screen++; n.roles[r] = (n.roles[r] || 0) + 1; } // a window in both counts once
+      for (const p of roomScreens()) if (!peers.has(String(p.presence.bc || ''))) { n.screen++; add(String(p.presence.r)); } // a window in both counts once
       const k = JSON.stringify(n); if (k !== sent) { sent = k; onMsg({ t: 'clients', n }); }
     }
 
