@@ -8,6 +8,11 @@
   const FRAMED = !N && (() => { try { return window.top !== window.self; } catch { return true; } })();
   const SITE = !N && !!window.ROHI_SITE; // the public website (build-web.py --site): no Claude, no local server
   const LS = (k, v) => { try { if (v === undefined) return JSON.parse(localStorage.getItem('rohi.' + k)); localStorage.setItem('rohi.' + k, JSON.stringify(v)); } catch { return null; } };
+  // full screen, with the names older Safari uses
+  const fsEl = () => document.fullscreenElement || document.webkitFullscreenElement || null;
+  const reqFs = (el) => { const f = el.requestFullscreen || el.webkitRequestFullscreen; if (!f) return Promise.reject(new Error('no full screen')); try { const q = f.call(el); return q && q.then ? q : Promise.resolve(); } catch (err) { return Promise.reject(err); } };
+  const exitFs = () => { try { const f = document.exitFullscreen || document.webkitExitFullscreen; const q = f && f.call(document); q && q.catch && q.catch(() => {}); } catch {} };
+  const onFs = (fn) => { document.addEventListener('fullscreenchange', fn); document.addEventListener('webkitfullscreenchange', fn); };
 
   /* ================= web: this window is a projector screen =================
      The link opened again with #audience, #stage or #stream (Screens → Copy link) shows that output and follows
@@ -26,30 +31,38 @@
     const lnk = 'font:14px Inter,system-ui,sans-serif;color:#C9BEFF;background:none;border:0;text-decoration:underline;cursor:pointer;margin:6px';
     document.body.innerHTML = `<div id="s" style="position:fixed;inset:0"></div>
       <div id="pjWait" role="status" style="${card};top:50%;transform:translate(-50%,-50%);padding:26px 28px"><b style="font-size:22px">ROHI projector window · ${name}</b>
-        <p style="margin:12px 0">Waiting for the ROHI controls. Keep ROHI open in another window of this same browser on this computer, and run the service there.</p>
-        <p style="margin:12px 0;color:#B8BED0;font-size:14px">Then drag this window onto the projector and click it for full screen (or press ${fsKey}).</p>
+        <p style="margin:12px 0">Waiting for the ROHI controls. Keep ROHI open in another tab or window of this same browser, and run the service there.</p>
+        <p style="margin:12px 0;color:#B8BED0;font-size:14px">Then drag this tab out of the browser window, onto the projector, and click it for full screen (or press ${fsKey}).</p>
+        <p id="pjSlow" hidden style="margin:12px 0;color:#FFD27A;font-size:14px">Still waiting? Use the same browser for both (both Safari or both Chrome), then reload this tab (${MACK ? '⌘R' : 'Ctrl+R'}).</p>
         <button id="pjCtl" style="${lnk}">Use this window for the controls instead</button></div>
+      <div id="pjIdle" role="status" hidden style="${card};top:50%;transform:translate(-50%,-50%);padding:22px 26px"><b style="font-size:20px">Connected to the ROHI controls</b>
+        <p style="margin:10px 0 0">Nothing is on screen yet: in the controls, double-click a slide or press&nbsp;→.</p></div>
       <div id="pjHint" style="${card};bottom:18px;padding:10px 16px;opacity:0;pointer-events:none"><button id="pjFull" style="${btn}">Full screen</button><span style="margin:0 8px">or press ${fsKey}. Click or move the mouse to see this again.</span><button id="pjCtl2" style="${lnk}">Use this window for the controls</button></div>`;
     const st = new R.Stage($('s'), role, { window: true });
     st.update({ logo: role === 'audience', bg: { type: 'gradient', id: 'midnight' }, stream: { bg: 'transparent', layout: 'lower' } });
-    let live = false, hideT = 0;
+    let live = false, shown = false, hideT = 0;
     const hint = $('pjHint');
+    setTimeout(() => { const w = $('pjSlow'); if (!live && w) w.hidden = false; }, 8000);
     const showHint = () => {
-      if (!live) return; const full = !!document.fullscreenElement;
+      if (!live) return; const full = !!fsEl();
       $('pjFull').style.display = full ? 'none' : ''; hint.style.opacity = full ? 0 : 1; hint.style.pointerEvents = full ? 'none' : 'auto'; document.body.style.cursor = '';
       clearTimeout(hideT); hideT = setTimeout(() => { hint.style.opacity = 0; hint.style.pointerEvents = 'none'; document.body.style.cursor = 'none'; }, 4000);
     };
-    const goFull = () => { try { const q = document.documentElement.requestFullscreen && document.documentElement.requestFullscreen(); if (q && q.catch) q.catch(() => { $('pjFull').textContent = 'Press ' + fsKey; }); } catch { $('pjFull').textContent = 'Press ' + fsKey; } };
+    const goFull = () => reqFs(document.documentElement).catch(() => { $('pjFull').textContent = 'Press ' + fsKey; });
     const toControls = () => { location.hash = ''; location.reload(); };
     $('pjCtl').onclick = $('pjCtl2').onclick = (ev) => { ev.stopPropagation(); toControls(); };
     $('pjFull').onclick = (ev) => { ev.stopPropagation(); goFull(); };
-    document.addEventListener('click', () => { if (live && !document.fullscreenElement) goFull(); showHint(); });
-    document.addEventListener('mousemove', showHint); document.addEventListener('fullscreenchange', showHint);
+    document.addEventListener('click', () => { if (live && !fsEl()) goFull(); showHint(); });
+    document.addEventListener('mousemove', showHint); onFs(showHint);
     addEventListener('hashchange', () => { if (location.hash.slice(1) !== role) location.reload(); });
     R.connect('screen:' + role, (m) => {
       if (m.t !== 'state') return;
       st.off = (m.ts || Date.now()) - Date.now(); st.update(m.s);
       if (!live) { live = true; $('pjWait').remove(); showHint(); }
+      // until something is first shown, say that it is connected (never again after, so Clear all leaves the screen empty)
+      const s = m.s || {};
+      if (!shown && (s.slide || s.logo || s.black || (s.lt && s.lt.on) || (s.msg && s.msg.on) || (s.timer && s.timer.audience))) { shown = true; $('pjIdle').remove(); }
+      if (!shown) $('pjIdle').hidden = false;
     });
   }
 
@@ -1501,8 +1514,8 @@
   const projURL = (r) => PROJ_LINK + '#' + r;
   const WEB_SCREEN_HELP = PROJ_LINK ? `<b style="color:var(--ink)">Slides on the projector, controls on this laptop:</b><ol style="margin:6px 0 8px;padding-left:20px;color:var(--ink)">
     <li>Connect the projector and make it a separate screen: on a Mac open <b>System Settings → Displays</b>, click the projector and set <b>Use as: Extended display</b>; on Windows press <b>Windows key + P</b> → <b>Extend</b>.</li>
-    <li>Click <b>Open projector window</b> on Audience below. If no window opens, click <b>Copy link</b>, open a new window of this browser (<b>⌘N</b> on a Mac, <b>Ctrl+N</b> on Windows), paste the link into the address bar and press <b>Return</b>.</li>
-    <li>Drag that window onto the projector and click it for full screen (or press <b>Ctrl+⌘+F</b> on a Mac, <b>F11</b> on Windows).</li>
+    <li>Click <b>Open projector window</b> on Audience below. It opens in a new tab: drag that tab out of the browser window and onto the projector. If nothing opens, click <b>Copy link</b>, open a new window of this browser (<b>⌘N</b> on a Mac, <b>Ctrl+N</b> on Windows), paste the link into the address bar and press <b>Return</b>.</li>
+    <li>Click the projector window for full screen (or press <b>Ctrl+⌘+F</b> on a Mac, <b>F11</b> on Windows).</li>
     <li>Run the service from this window. Audience shows <b>● On</b> while the projector window follows.</li></ol>
     Use the same browser (Safari or Chrome) for both windows. One screen only, or the projector shows the same picture as the laptop? Click <b>Show full screen here</b>; <b>Esc</b> comes back to these controls.` : `<b style="color:var(--ink)">${SITE ? 'ROHI is shown inside another page here, which cannot open a second window.' : 'This web link runs inside Claude’s page, which cannot open a second window.'}</b><br><br><b style="color:var(--ink)">To show slides on a projector or TV from here:</b><br>1. Connect it and make it show the same picture as this laptop: on Windows press <b>Windows key + P</b> → <b>Duplicate</b>; on a Mac open <b>System Settings → Displays</b>, click the projector and set <b>Use as: Mirror</b>.<br>2. Click <b>Show full screen here</b> on Audience below. Press <b>Esc</b> to come back to these controls.<br><br><b style="color:var(--ink)">For a separate projector screen</b> while you keep the controls on the laptop, use the ROHI Windows or Mac app.`;
   // a page that should open in its own window: try it, and explain when the browser or Claude's page refuses
@@ -1530,7 +1543,7 @@
     const scr = ui.screens || {};
     const defDisp = (role) => { const ext = ui.displays.find((d) => !d.operator); const saved = (S().screenDisp || {})[role]; return ui.displays.find((d) => d.id === saved)?.id ?? (role === 'audience' && ext ? ext.id : ui.displays[0]?.id); };
     $('scrRoles').innerHTML = '<h3>Output screens</h3>' + ROLES.map(([r, t, d]) => { const s = scr[r] || {}; const nw = N ? 0 : (ui.clients.roles || {})[r] || 0; return `<div class="scr-role" data-r="${r}"><div class="row"><b>${t}</b><span class="sp"></span><span class="st ${s.open || nw ? 'on' : ''}">${s.open ? '● On' + (s.fullscreen ? ' · full screen' : ' · window') : nw ? '● On · ' + (nw === 1 ? 'a window follows' : nw + ' windows follow') : 'Off'}</span></div><div class="small mute">${d}</div>
-      ${N ? `<div class="row nw"><select data-disp aria-label="${t} display">${ui.displays.map((x) => `<option value="${x.id}" ${x.id === defDisp(r) ? 'selected' : ''}>Display ${x.index}${x.label && !/^Display \d/.test(x.label) ? ' · ' + e(x.label) : ''}${x.operator ? ' (this one)' : ''}</option>`).join('')}</select><button class="sm pri" data-open="fullscreen">Full screen</button><button class="sm" data-open="window">Window</button><button class="sm danger" data-close ${s.open ? '' : 'disabled'}>Off</button></div>` : `<div class="row nw"><button class="sm pri" data-here>Show full screen here</button>${FRAMED ? (PROJ_LINK ? `<a class="sm pjlink" data-out href="${e(projURL(r))}" target="_blank" rel="noopener">Open projector window</a><button class="sm" data-copy="${r}">Copy link</button>` : '') : `<button class="sm" data-tab="screen.html?role=${r}${r === 'stream' ? '&window=1' : ''}">Open in a new window</button>`}</div>`}</div>`; }).join('');
+      ${N ? `<div class="row nw"><select data-disp aria-label="${t} display">${ui.displays.map((x) => `<option value="${x.id}" ${x.id === defDisp(r) ? 'selected' : ''}>Display ${x.index}${x.label && !/^Display \d/.test(x.label) ? ' · ' + e(x.label) : ''}${x.operator ? ' (this one)' : ''}</option>`).join('')}</select><button class="sm pri" data-open="fullscreen">Full screen</button><button class="sm" data-open="window">Window</button><button class="sm danger" data-close ${s.open ? '' : 'disabled'}>Off</button></div>` : `<div class="row pj"><button class="sm pri" data-here>Show full screen here</button>${FRAMED ? (PROJ_LINK ? `<a class="sm pjlink" data-out href="${e(projURL(r))}" target="_blank" rel="noopener">Open projector window</a><button class="sm" data-copy="${r}">Copy link</button>` : '') : `<button class="sm" data-tab="screen.html?role=${r}${r === 'stream' ? '&window=1' : ''}">Open in a new window</button>`}</div>`}</div>`; }).join('');
     const st = S().stream; $('sLayout').value = st.layout; $('sBg').value = st.bg;
     $('obsUrl').textContent = info.web ? 'OBS needs the ROHI desktop app. It gives a browser source at http://127.0.0.1:4848/screen.html?role=stream' : `http://127.0.0.1:${info.port}/screen.html?role=stream`;
     $('obsCopy').disabled = $('obsOpen').disabled = !!info.web;
@@ -1560,16 +1573,19 @@
 
   /* full-screen output inside this window (browser use, or a single screen) */
   let present = null;
+  // nothing on the output: no live slide, logo, black, lower third, message or timer
+  const nothingShown = () => !ui.live && !ui.logo && !ui.black && !ui.lt3.on && !ui.msg.on && !(ui.timer && ui.timer.audience);
   function presentHere(role) {
-    closePresent(); const ov = document.createElement('div'); ov.className = 'present';
+    closePresent(); if (nothingShown()) step(1); // open on words, not an empty background
+    const ov = document.createElement('div'); ov.className = 'present';
     ov.innerHTML = '<div class="pst"></div><div class="phint">Click or → for next · ← back · B black · Esc to return</div>'; document.body.appendChild(ov);
     const st = new R.Stage(ov.querySelector('.pst'), role, { window: true }); present = { ov, st }; st.update(liveState());
     ov.addEventListener('dblclick', closePresent); ov.addEventListener('click', (ev) => { if (!ev.target.closest('.phint')) step(1); });
-    try { const q = ov.requestFullscreen && ov.requestFullscreen(); q && q.catch(() => {}); } catch {}
+    reqFs(ov).catch(() => {});
     setTimeout(() => ov.classList.add('quiet'), 3500);
   }
-  function closePresent() { if (!present) return; const p = present; present = null; p.st.destroy(); p.ov.remove(); try { document.fullscreenElement && document.exitFullscreen().catch(() => {}); } catch {} }
-  document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement && present) closePresent(); });
+  function closePresent() { if (!present) return; const p = present; present = null; p.st.destroy(); p.ov.remove(); if (fsEl()) exitFs(); }
+  onFs(() => { if (!fsEl() && present) closePresent(); });
 
   /* ================= right: remote ================= */
   const remoteCountText = () => `${ui.clients.remote} phone${ui.clients.remote === 1 ? '' : 's'} connected · ${ui.clients.screen} screen${ui.clients.screen === 1 ? '' : 's'} connected`;

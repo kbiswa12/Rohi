@@ -109,6 +109,8 @@
   G.ROHI_WEB_CONNECT = (role, onMsg, onStatus) => {
     const me = Math.random().toString(36).slice(2); let last = null; const peers = new Map(); let sent = '';
     let room = null, seq = 0, opPeer = '', opSeen = 0;
+    // a projector window (screen:audience …) follows this browser's tabs, and Claude's room when tabs can't reach each other
+    const SCREEN = /^screen:(\w+)$/.exec(role)?.[1] || ''; let bcAt = 0;
     const seen = []; const fresh = (cid) => { if (!cid) return true; if (seen.includes(cid)) return false; seen.push(cid); if (seen.length > 200) seen.shift(); return true; };
     const post = (m) => { try { chan && chan.postMessage(m); } catch {} };
     if (chan) chan.addEventListener('message', (e) => {
@@ -117,29 +119,38 @@
         if (m.t === 'hello') { peers.set(m.id, { role: m.role, at: Date.now() }); if (m.first && last) post({ t: 'state', s: last, ts: Date.now() }); count(); }
         if (m.t === 'bye') { peers.delete(m.id); count(); }
         if (m.t === 'cmd' && fresh(m.cid)) onMsg({ t: 'cmd', c: m.c });
-      } else if (m.t === 'state') onMsg(m);
+      } else if (m.t === 'state') { bcAt = Date.now(); onMsg(m); }
     });
     const roomRemotes = () => (room ? room.peers().filter((p) => !p.sameTab && p.presence && p.presence.role === 'remote') : []);
+    const roomScreens = () => (room ? room.peers().filter((p) => !p.sameTab && p.presence && p.presence.role === 'screen' && /^(audience|stage|stream)$/.test(String(p.presence.r || ''))) : []);
     function count() {
       const now = Date.now(); for (const [k, v] of peers) if (now - v.at > 9000) peers.delete(k);
       const n = { screen: 0, remote: 0, roles: {} }; // roles: which outputs have a window following (screen:audience …)
       for (const v of peers.values()) { n[v.role === 'remote' ? 'remote' : 'screen']++; const r = /^screen:(\w+)$/.exec(v.role || ''); if (r) n.roles[r[1]] = (n.roles[r[1]] || 0) + 1; }
       for (const p of roomRemotes()) if (!peers.has(String(p.presence.bc || ''))) n.remote++; // the same phone may be here twice
+      for (const p of roomScreens()) if (!peers.has(String(p.presence.bc || ''))) { const r = String(p.presence.r); n.screen++; n.roles[r] = (n.roles[r] || 0) + 1; } // a window in both counts once
       const k = JSON.stringify(n); if (k !== sent) { sent = k; onMsg({ t: 'clients', n }); }
     }
 
     /* operator: send the live state to phones in the room, a few times a second at most */
-    let lastL = '', lastC = '', thr = null, again = false, known = new Set();
+    let lastL = '', lastC = '', lastS = '', thr = null, again = false, known = new Set();
     function emitBig(k, str) {
       if (!room) return; const id = me + '.' + (++seq); const ps = pieces(str); const ts = Date.now();
       ps.forEach((d, i) => room.emit('state', { k, id, i, n: ps.length, d, ts }).catch(() => {}));
     }
     function roomSend(force) {
-      if (!room || !last || !roomRemotes().length) return;
+      const phones = roomRemotes().length, screens = roomScreens().length;
+      if (!room || !last || !(phones || screens)) return;
       if (thr && !force) { again = true; return; }
-      const L = JSON.stringify(slim(last)), C = JSON.stringify(last.rc || null);
-      if (force || L !== lastL) { lastL = L; emitBig('l', L); }
-      if (force || C !== lastC) { lastC = C; emitBig('c', C); }
+      if (phones) {
+        const L = JSON.stringify(slim(last)), C = JSON.stringify(last.rc || null);
+        if (force || L !== lastL) { lastL = L; emitBig('l', L); }
+        if (force || C !== lastC) { lastC = C; emitBig('c', C); }
+      }
+      if (screens) { // projector windows get everything they draw (not the phone's song list), up to 60 pieces
+        const { rc, ...full } = last; const S = JSON.stringify(full);
+        if ((force || S !== lastS) && S.length < 180000) { lastS = S; emitBig('s', S); }
+      }
       clearTimeout(thr); thr = setTimeout(() => { thr = null; if (again) { again = false; roomSend(); } }, 300);
     }
 
@@ -152,11 +163,14 @@
       if (opPeer && m.peer !== opPeer && stillThere && Date.now() - opSeen < 15000) return; // two laptops: keep to the first
       if (m.peer !== opPeer) { opPeer = m.peer; liveO = rcO = null; for (const k in asm) delete asm[k]; }
       opSeen = Date.now();
-      const key = d.k === 'c' ? 'c' : 'l'; let a = asm[key];
+      const key = d.k === 'c' ? 'c' : d.k === 's' ? 's' : 'l';
+      if ((key === 's') !== !!SCREEN) return; // phones take the song list and live slide; projector windows the whole screen
+      let a = asm[key];
       if (!a || a.id !== d.id) a = asm[key] = { id: d.id, n, parts: new Array(n), got: 0 };
       if (a.n !== n || a.parts[i] !== undefined) return;
       a.parts[i] = d.d; if (++a.got < n) return;
       delete asm[key]; let v; try { v = JSON.parse(a.parts.join('')); } catch { return; }
+      if (key === 's') { if (v && typeof v === 'object' && Date.now() - bcAt > 5000) onMsg({ t: 'state', s: v, ts: +d.ts || Date.now() }); return; } // this browser's tabs come first
       if (key === 'c') rcO = v && typeof v === 'object' ? v : null; else if (v && typeof v === 'object') { liveO = v; lts = +d.ts || Date.now(); }
       if (liveO) onMsg({ t: 'state', s: { ...liveO, rc: rcO || {} }, ts: lts });
     }
@@ -166,16 +180,16 @@
       const ops = ps.filter((p) => !p.sameTab && p.presence && p.presence.role === 'operator').length;
       setInfo({ state: 'on', ops, remotes: roomRemotes().length });
       if (role === 'operator') {
-        const now = new Set(roomRemotes().map((p) => p.peer)); let fresh2 = false;
+        const now = new Set([...roomRemotes(), ...roomScreens()].map((p) => p.peer)); let fresh2 = false;
         for (const k of now) if (!known.has(k)) fresh2 = true; known = now;
         if (fresh2) roomSend(true); count();
       }
     }
     if (role === 'operator' || role === 'remote') setTimeout(() => { if (roomInfo.state === 'wait') setInfo({ state: 'off' }); }, 10000); // it can still come on later
-    if (role === 'operator' || role === 'remote') getRoom().then((r) => {
+    if (role === 'operator' || role === 'remote' || SCREEN) getRoom().then((r) => {
       if (!r) { setInfo({ state: 'off' }); return; }
       room = r; const dead = () => { room = null; setInfo({ state: 'off', ops: 0, remotes: 0 }); count(); };
-      r.presence(role === 'operator' ? { role: 'operator' } : { role: 'remote', bc: me }).catch(() => {});
+      r.presence(role === 'operator' ? { role: 'operator' } : SCREEN ? { role: 'screen', r: SCREEN, bc: me } : { role: 'remote', bc: me }).catch(() => {});
       r.onPeers(seeRoom, dead);
       if (role === 'operator') {
         r.on('cmd', (m) => {

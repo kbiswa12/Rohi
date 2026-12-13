@@ -150,6 +150,7 @@ kbd{font:11px Inter;border:1px solid var(--line2);border-radius:5px;padding:0 5p
 .url{font-size:12.5px;word-break:break-all;color:var(--ink);background:rgba(0,0,0,.25);border-radius:8px;padding:6px 8px;user-select:text}
 .scr-role{display:grid;grid-template-columns:minmax(0,1fr);gap:6px;padding:8px;border:1px solid var(--line);border-radius:10px}
 .scr-role .st{font-size:12px}
+.scr-role .row.pj>*{flex:none}
 .scr-role .st.on{color:var(--ok)}
 
 /* bible */
