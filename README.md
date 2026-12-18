@@ -24,6 +24,7 @@ Phone remotes work with the ROHI app for Windows and Mac, over Wi-Fi.
   website, and asks only for the microphone (Voice).
 - There are no accounts, passwords or keys, and no server that stores anything.
 - Whoever controls the GitHub account that publishes this site controls the site: keep two-factor sign-in on.
+- GitHub Pages publishes the site from the `main` branch, root folder.
 
 ## Licences
 
