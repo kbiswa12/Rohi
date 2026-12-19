@@ -34,7 +34,7 @@
       <div id="pjWait" role="status" style="${card};top:50%;transform:translate(-50%,-50%);padding:26px 28px"><b style="font-size:22px">ROHI projector window · ${name}</b>
         <p style="margin:12px 0">Waiting for the ROHI controls. Keep ROHI open in another tab or window of this same browser, and run the service there.</p>
         <p style="margin:12px 0;color:#B8BED0;font-size:14px">Then drag this tab out of the browser window, onto the projector, and click it for full screen (or press ${fsKey}).</p>
-        <p id="pjSlow" hidden style="margin:12px 0;color:#FFD27A;font-size:14px">Still waiting? Use the same browser for both (both Safari or both Chrome), then reload this tab (${MACK ? '⌘R' : 'Ctrl+R'}).</p>
+        <div id="pjWhy" role="alert" hidden style="margin:14px 0 6px;padding:12px 14px;border:1px solid rgba(255,198,107,.55);background:rgba(255,198,107,.1);border-radius:10px;color:#FFE3A8;font-size:15px;line-height:1.5;text-align:left"></div>
         <button id="pjCtl" style="${lnk}">Use this window for the controls instead</button></div>
       <div id="pjIdle" role="status" hidden style="${card};top:50%;transform:translate(-50%,-50%);padding:22px 26px"><b style="font-size:20px">Connected to the ROHI controls</b>
         <p style="margin:10px 0 0">Nothing is on screen yet: in the controls, double-click a slide or press&nbsp;→.</p></div>
@@ -43,7 +43,26 @@
     st.update({ logo: role === 'audience', bg: { type: 'gradient', id: 'midnight' }, stream: { bg: 'transparent', layout: 'lower' } });
     let live = false, shown = false, hideT = 0;
     const hint = $('pjHint');
-    setTimeout(() => { const w = $('pjSlow'); if (!live && w) w.hidden = false; }, 8000);
+    /* Still waiting after a few seconds: say why, from what this tab can see of Claude's room (the website has no room).
+       apart: no room here, and no controls in this browser — they are in the Claude app or another browser;
+       none: the room works but no controls are open anywhere; quiet: controls are open but nothing has come yet. */
+    const SITE_W = !!window.ROHI_SITE, it = SITE_W ? 'window' : 'tab', t0 = Date.now();
+    const FIX = `<br><b>To fix it:</b> click <b>Use this window for the controls</b> below. Then, in the controls, click <b>Screens → Open projector window</b>: the new ${it} opens in this browser and connects.`;
+    const WHY = {
+      apart: (SITE_W ? '<b>This window can’t reach the ROHI controls.</b> They are probably open in a different browser: ROHI windows only find each other in the same browser (Safari with Safari, Chrome with Chrome).'
+        : '<b>This tab can’t reach the ROHI controls.</b> They are probably open in the Claude app or in a different browser: this tab only finds controls in this same browser (Safari with Safari, Chrome with Chrome).') + FIX,
+      none: `<b>The ROHI controls aren’t open.</b> Open the ROHI link again in another tab of this browser${SITE_W ? '' : ' or in the Claude app'}, and this ${it} connects by itself. Or click <b>Use this window for the controls</b> below.`,
+      quiet: `<b>The ROHI controls are open, but nothing has arrived yet.</b> Reload this ${it} (${MACK ? '⌘R' : 'Ctrl+R'}). If it still waits, reload the controls too.`,
+    };
+    const why = () => {
+      const el = $('pjWhy'); if (live || !el) return; const t = Date.now() - t0; if (t < 6000) return;
+      const ri = window.ROHI_ROOM_INFO || { state: 'wait' }; const on = ri.state === 'on';
+      const cause = !on ? (ri.state === 'off' || t >= 10000 ? 'apart' : '') : (ri.ops || 0) > 0 ? (t >= 12000 ? 'quiet' : '') : 'none';
+      if (!cause || el.dataset.c === cause) return;
+      el.dataset.c = cause; el.innerHTML = WHY[cause]; el.hidden = false;
+      const c = $('pjCtl'); if (cause === 'quiet') { c.style.cssText = lnk; c.textContent = 'Use this window for the controls instead'; } else { c.style.cssText = btn; c.textContent = 'Use this window for the controls'; }
+    };
+    const whyT = setInterval(() => { if (live) clearInterval(whyT); else why(); }, 1000); addEventListener('rohi-room', why);
     const showHint = () => {
       if (!live) return; const full = !!fsEl();
       $('pjFull').style.display = full ? 'none' : ''; hint.style.opacity = full ? 0 : 1; hint.style.pointerEvents = full ? 'none' : 'auto'; document.body.style.cursor = '';
