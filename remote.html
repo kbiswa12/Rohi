@@ -59,7 +59,7 @@ h2{font-size:15px;margin:0;color:var(--mute);font-weight:600}
 .quick{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
 .quick button{min-height:44px;padding:6px 4px;font-size:14px;font-weight:600}
 .pad{display:grid;grid-template-columns:1fr 1.7fr;gap:10px}
-.pad button{min-height:76px;font-size:22px;font-weight:700;border-radius:18px}
+.pad button{min-height:104px;font-size:28px;font-weight:700;border-radius:20px}
 .pad .go{background:var(--acc);border-color:var(--acc);color:#140F2B}
 .tabs{grid-area:tabs;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border-top:1px solid var(--line);padding:2px 0 max(4px,env(safe-area-inset-bottom))}
 .tabs button{position:relative;background:none;border:0;border-radius:10px;min-height:56px;padding:6px 2px;display:grid;justify-items:center;align-content:center;gap:2px;font-size:12px;font-weight:600;color:var(--mute)}
@@ -73,6 +73,7 @@ h2{font-size:15px;margin:0;color:var(--mute);font-weight:600}
   .wrap{max-width:1100px;column-gap:16px;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);grid-template-rows:auto auto minmax(0,1fr);
     grid-template-areas:"hd hd" "lv side" "dock side";padding-bottom:max(12px,env(safe-area-inset-bottom))}
   .dock{align-self:start}
+  .pad button{min-height:128px;font-size:32px}
   .side{grid-area:side;display:flex;flex-direction:column;gap:10px;min-height:0}
   .main{flex:1;min-height:0}
   .tabs{order:-1;border-top:0;border-bottom:1px solid var(--line);padding:0 0 2px}
@@ -82,7 +83,7 @@ h2{font-size:15px;margin:0;color:var(--mute);font-weight:600}
 @media (orientation:landscape) and (max-height:520px){
   .wrap{gap:8px}
   .txt{min-height:44px;max-height:30vh;font-size:17px}
-  .pad button{min-height:58px}
+  .pad button{min-height:80px;font-size:26px}
   .tabs button{grid-auto-flow:row;gap:1px;min-height:50px;font-size:12px}
   .tabs i{top:3px;left:calc(50% + 8px);right:auto}
 }
