@@ -22,7 +22,24 @@
   $('mtxt').addEventListener('keydown', (ev) => { if (ev.key === 'Enter') $('msend').click(); });
   $('mhide').onclick = () => cmd({ a: 'msg', on: false });
   $('slides').onclick = (ev) => { const b = ev.target.closest('[data-i]'); if (b && S && S.rc && S.rc.cur) cmd({ a: 'go', id: S.rc.cur.id, i: +b.dataset.i }); };
-  $('items').onclick = (ev) => { const b = ev.target.closest('[data-id]'); if (b) cmd({ a: 'select', id: b.dataset.id }); };
+  // picking a Playlist item opens its slides
+  $('items').onclick = (ev) => { const b = ev.target.closest('[data-id]'); if (b) { cmd({ a: 'select', id: b.dataset.id }); tab('slides'); } };
+  // tabs: Slides, Playlist, Lower thirds, Timer and message; the last one chosen is kept on this phone
+  const TABS = ['slides', 'plan', 'lt', 'more'];
+  function tab(t) {
+    if (!TABS.includes(t)) t = 'slides';
+    for (const x of TABS) { $('p-' + x).hidden = x !== t; $('tb-' + x).setAttribute('aria-selected', String(x === t)); }
+    try { localStorage.setItem('rohi-remote-tab', t); } catch {}
+    $('main').scrollTop = 0; if (t === 'slides') showLive(true);
+  }
+  $('tabs').onclick = (ev) => { const b = ev.target.closest('[data-t]'); if (b) tab(b.dataset.t); };
+  let liveKey = '';
+  function showLive(force) {
+    const b = $('slides').querySelector('.lv'); const k = b ? b.dataset.i + '|' + $('curT').textContent : '';
+    if (b && !$('p-slides').hidden && (force || k !== liveKey)) b.scrollIntoView({ block: 'nearest' });
+    liveKey = k;
+  }
+  tab((() => { try { return localStorage.getItem('rohi-remote-tab'); } catch { return ''; } })());
   $('lts').onclick = (ev) => { const b = ev.target.closest('[data-lt]'); if (b) cmd({ a: 'lt', id: b.dataset.lt }); };
   function render() {
     if (!S) return; const rc = S.rc || {};
@@ -38,6 +55,10 @@
     $('items').innerHTML = (rc.plan ? rc.plan.items : []).map((x, i) => `<button data-id="${e(x.id)}" class="${cur && cur.id === x.id ? 'sel' : ''} ${rc.live && rc.live.id === x.id ? 'lv' : ''}"><small>${i + 1}</small><span>${e(x.title)}</span></button>`).join('');
     $('lts').innerHTML = (rc.lts || []).map((x) => `<button data-lt="${e(x.id)}" class="${S.lt && S.lt.on && S.lt.id === x.id ? 'sel' : ''}"><span>${e(x.title)}${x.sub ? ' · ' + e(x.sub) : ''}</span></button>`).join('') + (S.lt && S.lt.on ? '<button data-lt="">Hide lower third</button>' : '');
     $('mtxt').placeholder = S.msg && S.msg.on ? 'Showing: ' + S.msg.text : 'e.g. Repeat chorus';
+    $('slidesE').textContent = cur ? 'This item has no slides.' : 'No song chosen yet. Choose one in Playlist.'; $('slidesE').hidden = !!(cur && cur.slides.length);
+    $('itemsE').hidden = !!(rc.plan && rc.plan.items.length); $('ltsE').hidden = !!(rc.lts && rc.lts.length);
+    $('ltDot').hidden = !(S.lt && S.lt.on); $('moreDot').hidden = !((S.msg && S.msg.on) || (S.timer && S.timer.running));
+    showLive(false);
   }
   setInterval(() => { const v = S && ROHI.timerValue(S.timer, Date.now() + off); $('tm').textContent = v ? (S.timer.label ? S.timer.label + ' ' : '') + v.text : 'No timer'; }, 250);
   // Claude link: this page is the owner's phone following the computer through Claude's room (shared/web-shim.js)

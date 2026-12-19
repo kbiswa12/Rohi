@@ -11,66 +11,117 @@
 :root{color-scheme:dark;--bg:#0B0F1A;--pan:#141a2d;--line:rgba(255,255,255,.1);--ink:#E8E9F3;--mute:#9AA0B8;--acc:#A78BFA;--live:#F0516A;--ok:#5BD6A0}
 *{box-sizing:border-box;min-width:0}
 html,body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Inter,"Noto Sans Devanagari",system-ui,sans-serif;-webkit-tap-highlight-color:transparent}
+body{overscroll-behavior:none}
 button,input{font:inherit;color:inherit}
-button{background:rgba(255,255,255,.06);border:1px solid var(--line);border-radius:14px;min-height:48px;padding:8px 12px;cursor:pointer}
+button{background:rgba(255,255,255,.06);border:1px solid var(--line);border-radius:14px;min-height:48px;padding:8px 12px;cursor:pointer;touch-action:manipulation}
 button:active{transform:scale(.98)}
 button.on{background:var(--acc);border-color:var(--acc);color:#140F2B;font-weight:700}
 button.red.on{background:var(--live);border-color:var(--live);color:#fff}
 button:disabled{opacity:.4}
-.wrap{max-width:1100px;margin:0 auto;padding:max(12px,env(safe-area-inset-top)) 14px max(20px,env(safe-area-inset-bottom));display:grid;gap:12px}
-header{display:flex;align-items:center;gap:10px}
-header h1{font-size:19px;margin:0;flex:1;letter-spacing:-.02em}
+[hidden]{display:none!important}
+
+/* Phone: header, live words, the chosen tab (scrolls), the screen buttons and Prev/Next at the thumb, the tab bar */
+.wrap{height:100vh;height:100dvh;max-width:720px;margin:0 auto;display:grid;gap:10px;
+  grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto minmax(0,1fr) auto auto;grid-template-areas:"hd" "lv" "main" "dock" "tabs";
+  padding:max(10px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) 0 max(12px,env(safe-area-inset-left))}
+header{grid-area:hd;display:flex;align-items:center;gap:10px}
+header h1{font-size:18px;margin:0;flex:1;letter-spacing:-.02em}
 header h1 b{color:var(--acc)}
-.dot{width:10px;height:10px;border-radius:50%;background:#555}.dot.on{background:var(--ok)}
+header button{min-height:38px;padding:6px 12px;font-size:14px}
+.dot{width:10px;height:10px;border-radius:50%;background:#555;flex:none}.dot.on{background:var(--ok)}
+.top{grid-area:lv;display:grid;gap:10px}
+.card{background:var(--pan);border:1px solid var(--line);border-radius:16px;padding:12px;display:grid;gap:8px}
+.note{border-color:rgba(255,198,107,.5);background:rgba(255,198,107,.08);font-size:15px;line-height:1.5}
+.now{background:#000;border:1px solid var(--live);border-radius:16px;padding:10px 14px 12px;display:grid;gap:4px}
+.meta{display:flex;justify-content:space-between;gap:10px;font-size:13px;color:var(--mute)}
+.meta b{color:var(--live);flex:none}
+.meta span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .now .ref{color:var(--acc);font-weight:700;font-size:15px;margin-bottom:4px;font-family:"Noto Sans Devanagari",Inter,sans-serif}
-.now{background:#000;border:1px solid var(--live);border-radius:16px;padding:14px;display:grid;gap:6px;min-height:150px}
-.meta{display:flex;justify-content:space-between;gap:8px;font-size:13px;color:var(--mute)}
-.meta b{color:var(--live)}
-.txt{font-size:20px;font-weight:600;line-height:1.35;text-align:center;display:grid;align-content:center;min-height:80px}
-.nx{font-size:14px;color:#FFC66B}
-.pad{display:grid;grid-template-columns:1fr 1.7fr;gap:10px}
-.pad button{min-height:92px;font-size:22px;font-weight:700;border-radius:18px}
-.pad .go{background:var(--acc);border-color:var(--acc);color:#140F2B}
-.row{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
-.row button{font-size:15px;font-weight:600}
-h2{font-size:15px;margin:6px 0 0;color:var(--mute);font-weight:600}
+.txt{font-size:19px;font-weight:600;line-height:1.35;text-align:center;display:grid;align-content:center;min-height:64px;max-height:26vh;overflow:auto}
+.nx{font-size:13px;color:#FFC66B;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.nx:empty{display:none}
+.side{display:contents}
+.main{grid-area:main;overflow:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
+.panel{display:grid;gap:8px;align-content:start;padding-bottom:4px}
+h2{font-size:15px;margin:0;color:var(--mute);font-weight:600}
 .list{display:grid;gap:6px}
 .list button{text-align:left;display:flex;gap:10px;align-items:baseline;font-size:15px}
 .list small{color:var(--mute);min-width:1.8em;font-variant-numeric:tabular-nums}
 .list span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .list button.lv{border-color:var(--live);background:rgba(240,81,106,.15)}
 .list button.sel{border-color:var(--acc);background:rgba(167,139,250,.14)}
-.card{background:var(--pan);border:1px solid var(--line);border-radius:16px;padding:12px;display:grid;gap:8px}
+.empty{color:var(--mute);font-size:14px;margin:4px 2px}
+.tm{font-size:28px;font-weight:700;font-variant-numeric:tabular-nums;text-align:center}
+.row3{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
 .msg{display:flex;gap:8px}
 .msg input{flex:1;font-size:16px;padding:10px 12px;border-radius:12px;border:1px solid var(--line);background:rgba(0,0,0,.3)}
-.tm{font-size:28px;font-weight:700;font-variant-numeric:tabular-nums;text-align:center}
+.dock{grid-area:dock;display:grid;gap:8px}
+.quick{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.quick button{min-height:44px;padding:6px 4px;font-size:14px;font-weight:600}
+.pad{display:grid;grid-template-columns:1fr 1.7fr;gap:10px}
+.pad button{min-height:76px;font-size:22px;font-weight:700;border-radius:18px}
+.pad .go{background:var(--acc);border-color:var(--acc);color:#140F2B}
+.tabs{grid-area:tabs;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border-top:1px solid var(--line);padding:2px 0 max(4px,env(safe-area-inset-bottom))}
+.tabs button{position:relative;background:none;border:0;border-radius:10px;min-height:56px;padding:6px 2px;display:grid;justify-items:center;align-content:center;gap:2px;font-size:12px;font-weight:600;color:var(--mute)}
+.tabs button span{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tabs button[aria-selected=true]{color:var(--acc)}
+.tabs svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.tabs i{position:absolute;top:7px;left:calc(50% + 8px);width:9px;height:9px;border-radius:50%;background:var(--live);border:2px solid var(--bg)}
+
+/* Tablet, and a phone turned sideways: live words and the buttons on the left, the tabs on the right */
+@media (min-width:820px),(min-width:600px) and (orientation:landscape){
+  .wrap{max-width:1100px;column-gap:16px;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);grid-template-rows:auto auto minmax(0,1fr);
+    grid-template-areas:"hd hd" "lv side" "dock side";padding-bottom:max(12px,env(safe-area-inset-bottom))}
+  .dock{align-self:start}
+  .side{grid-area:side;display:flex;flex-direction:column;gap:10px;min-height:0}
+  .main{flex:1;min-height:0}
+  .tabs{order:-1;border-top:0;border-bottom:1px solid var(--line);padding:0 0 2px}
+  .tabs button{min-height:46px;grid-auto-flow:column;gap:6px;font-size:14px}
+  .tabs i{top:5px;left:auto;right:6px}
+}
+@media (orientation:landscape) and (max-height:520px){
+  .wrap{gap:8px}
+  .txt{min-height:44px;max-height:30vh;font-size:17px}
+  .pad button{min-height:58px}
+  .tabs button{grid-auto-flow:row;gap:1px;min-height:50px;font-size:12px}
+  .tabs i{top:3px;left:calc(50% + 8px);right:auto}
+}
+
 #login{min-height:100vh;display:none;place-items:center;padding:20px}
 #login.on{display:grid}
 #login form{display:grid;gap:12px;width:min(340px,100%);text-align:center}
 #login input{font-size:30px;text-align:center;letter-spacing:.35em;padding:12px;border-radius:14px;border:1px solid var(--line);background:var(--pan)}
 .err{color:var(--live);font-size:14px;min-height:1.2em}
-[hidden]{display:none!important}
-.note{border-color:rgba(255,198,107,.5);background:rgba(255,198,107,.08);font-size:15px;line-height:1.5}
-@media(min-width:820px){.note{grid-column:1/-1}}
-@media(min-width:820px){.wrap{grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);align-items:start}.col{display:grid;gap:12px}header{grid-column:1/-1}}
 </style>
 </head>
 <body>
 <div id="login"><form id="lf"><div style="font-size:26px;font-weight:700"><b style="color:var(--acc)">ROHI</b> Remote</div><div style="color:var(--mute)">Enter the 6-digit PIN shown in ROHI under Phone Remote.</div><input id="pin" inputmode="numeric" maxlength="6" autocomplete="one-time-code" aria-label="PIN"><button class="on">Connect</button><div class="err" id="lerr"></div></form></div>
 <div class="wrap" id="app" hidden>
-  <header><span class="dot" id="dot"></span><h1><b>ROHI</b> Remote</h1><button id="out" style="min-height:40px">Sign out</button></header>
-  <div class="card note" id="note" role="status" hidden></div>
-  <div class="col">
+  <header><span class="dot" id="dot"></span><h1><b>ROHI</b> Remote</h1><button id="out">Sign out</button></header>
+  <div class="top">
+    <div class="card note" id="note" role="status" hidden></div>
     <div class="now"><div class="meta"><b>● Live</b><span id="lab"></span></div><div class="txt" id="txt"></div><div class="nx" id="nx"></div></div>
-    <div class="pad"><button id="prev">‹ Prev</button><button id="next" class="go">Next ›</button></div>
-    <div class="row"><button id="black" class="red">Black</button><button id="clear">Clear text</button><button id="logo">Logo</button><button id="all">Clear all</button></div>
-    <div class="card"><h2 style="margin:0">Timer</h2><div class="tm" id="tm">–</div><div class="row" style="grid-template-columns:repeat(3,1fr)"><button id="tStart">Start</button><button id="tPause">Pause</button><button id="tReset">Reset</button></div></div>
-    <div class="card"><h2 style="margin:0">Message to stage</h2><div class="msg"><input id="mtxt" placeholder="e.g. Repeat chorus" aria-label="Stage message"><button id="msend">Show</button></div><button id="mhide">Hide message</button></div>
   </div>
-  <div class="col">
-    <h2 id="curT">Slides</h2><div class="list" id="slides"></div>
-    <h2 id="planT">Playlist</h2><div class="list" id="items"></div>
-    <h2>Lower thirds</h2><div class="list" id="lts"></div>
+  <div class="side">
+    <div class="main" id="main">
+      <section class="panel" id="p-slides" role="tabpanel" aria-labelledby="tb-slides"><h2 id="curT">Slides</h2><div class="list" id="slides"></div><p class="empty" id="slidesE" hidden></p></section>
+      <section class="panel" id="p-plan" role="tabpanel" aria-labelledby="tb-plan" hidden><h2 id="planT">Playlist</h2><div class="list" id="items"></div><p class="empty" id="itemsE" hidden>The Playlist is empty. Add songs to it in ROHI on the computer.</p></section>
+      <section class="panel" id="p-lt" role="tabpanel" aria-labelledby="tb-lt" hidden><h2>Lower thirds</h2><div class="list" id="lts"></div><p class="empty" id="ltsE" hidden>No lower thirds yet. Add them in ROHI on the computer.</p></section>
+      <section class="panel" id="p-more" role="tabpanel" aria-labelledby="tb-more" hidden>
+        <div class="card"><h2>Timer</h2><div class="tm" id="tm">–</div><div class="row3"><button id="tStart">Start</button><button id="tPause">Pause</button><button id="tReset">Reset</button></div></div>
+        <div class="card"><h2>Message to stage</h2><div class="msg"><input id="mtxt" placeholder="e.g. Repeat chorus" aria-label="Stage message"><button id="msend">Show</button></div><button id="mhide">Hide message</button></div>
+      </section>
+    </div>
+    <nav class="tabs" id="tabs" role="tablist" aria-label="Remote">
+      <button role="tab" id="tb-slides" data-t="slides" aria-controls="p-slides" aria-selected="true"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8 21h8M12 17v4"/></svg><span>Slides</span></button>
+      <button role="tab" id="tb-plan" data-t="plan" aria-controls="p-plan" aria-selected="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6h12M9 12h12M9 18h12M4 6h.01M4 12h.01M4 18h.01"/></svg><span>Playlist</span></button>
+      <button role="tab" id="tb-lt" data-t="lt" aria-controls="p-lt" aria-selected="false"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 14h18M7 17h7"/></svg><span>Lower thirds</span><i id="ltDot" title="A lower third is showing" hidden></i></button>
+      <button role="tab" id="tb-more" data-t="more" aria-controls="p-more" aria-selected="false"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="13" r="7"/><path d="M12 10v3l2 2M10 3h4"/></svg><span>Timer · Msg</span><i id="moreDot" title="The timer is running or a message is showing" hidden></i></button>
+    </nav>
+  </div>
+  <div class="dock">
+    <div class="quick"><button id="black" class="red">Black</button><button id="clear">Clear text</button><button id="logo">Logo</button><button id="all">Clear all</button></div>
+    <div class="pad"><button id="prev">‹ Prev</button><button id="next" class="go">Next ›</button></div>
   </div>
 </div>
 <script src="site.js"></script>
