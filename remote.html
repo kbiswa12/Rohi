@@ -56,12 +56,18 @@ h2{font-size:15px;margin:0;color:var(--mute);font-weight:600}
 .msg{display:flex;gap:8px}
 .msg input{flex:1;font-size:16px;padding:10px 12px;border-radius:12px;border:1px solid var(--line);background:rgba(0,0,0,.3)}
 .dock{grid-area:dock;display:grid;gap:8px}
-.quick{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.quick{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
 .quick button{min-height:44px;padding:6px 4px;font-size:14px;font-weight:600}
-.pad{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2.4fr);gap:10px}
+/* Black | Prev | Next, all as tall as each other; Next twice as wide as Prev */
+.pad{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,2fr);gap:10px}
 .pad button{min-height:104px;font-size:28px;font-weight:700;border-radius:20px}
 .pad .go{background:var(--acc);border-color:var(--acc);color:#140F2B}
-.pad #prev{padding-left:4px;padding-right:4px}
+.pad #prev,.pad #black{padding-left:4px;padding-right:4px}
+.pad #prev{display:grid;place-content:center;justify-items:center;line-height:1}
+.pad #prev i{font-style:normal;font-size:1.4em;line-height:.9}
+.pad #prev span{font-size:.55em}
+.pad #black{font-size:20px;border-color:rgba(240,81,106,.6);color:#FFC2CD}
+.pad #black.on{color:#fff}
 .tabs{grid-area:tabs;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border-top:1px solid var(--line);padding:2px 0 max(4px,env(safe-area-inset-bottom))}
 .tabs button{position:relative;background:none;border:0;border-radius:10px;min-height:56px;padding:6px 2px;display:grid;justify-items:center;align-content:center;gap:2px;font-size:12px;font-weight:600;color:var(--mute)}
 .tabs button span{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -75,6 +81,7 @@ h2{font-size:15px;margin:0;color:var(--mute);font-weight:600}
     grid-template-areas:"hd hd" "lv side" "dock side";padding-bottom:max(12px,env(safe-area-inset-bottom))}
   .dock{align-self:start}
   .pad button{min-height:128px;font-size:32px}
+  .pad #black{font-size:24px}
   .side{grid-area:side;display:flex;flex-direction:column;gap:10px;min-height:0}
   .main{flex:1;min-height:0}
   .tabs{order:-1;border-top:0;border-bottom:1px solid var(--line);padding:0 0 2px}
@@ -85,6 +92,7 @@ h2{font-size:15px;margin:0;color:var(--mute);font-weight:600}
   .wrap{gap:8px}
   .txt{min-height:44px;max-height:30vh;font-size:17px}
   .pad button{min-height:80px;font-size:26px}
+  .pad #black{font-size:20px}
   .tabs button{grid-auto-flow:row;gap:1px;min-height:50px;font-size:12px}
   .tabs i{top:3px;left:calc(50% + 8px);right:auto}
 }
@@ -122,8 +130,8 @@ h2{font-size:15px;margin:0;color:var(--mute);font-weight:600}
     </nav>
   </div>
   <div class="dock">
-    <div class="quick"><button id="black" class="red">Black</button><button id="clear">Clear text</button><button id="logo">Logo</button><button id="all">Clear all</button></div>
-    <div class="pad"><button id="prev">‹ Prev</button><button id="next" class="go">Next ›</button></div>
+    <div class="quick"><button id="clear">Clear text</button><button id="logo">Logo</button><button id="all">Clear all</button></div>
+    <div class="pad"><button id="black" class="red">Black</button><button id="prev" aria-label="Prev"><i aria-hidden="true">‹</i><span>Prev</span></button><button id="next" class="go">Next ›</button></div>
   </div>
 </div>
 <script src="site.js"></script>
