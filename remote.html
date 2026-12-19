@@ -58,9 +58,10 @@ h2{font-size:15px;margin:0;color:var(--mute);font-weight:600}
 .dock{grid-area:dock;display:grid;gap:8px}
 .quick{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
 .quick button{min-height:44px;padding:6px 4px;font-size:14px;font-weight:600}
-.pad{display:grid;grid-template-columns:1fr 1.7fr;gap:10px}
+.pad{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2.4fr);gap:10px}
 .pad button{min-height:104px;font-size:28px;font-weight:700;border-radius:20px}
 .pad .go{background:var(--acc);border-color:var(--acc);color:#140F2B}
+.pad #prev{padding-left:4px;padding-right:4px}
 .tabs{grid-area:tabs;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border-top:1px solid var(--line);padding:2px 0 max(4px,env(safe-area-inset-bottom))}
 .tabs button{position:relative;background:none;border:0;border-radius:10px;min-height:56px;padding:6px 2px;display:grid;justify-items:center;align-content:center;gap:2px;font-size:12px;font-weight:600;color:var(--mute)}
 .tabs button span{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
