@@ -138,10 +138,53 @@ const CHURCH=[
   ['c'])
 ];
 
+/* Songs from the church’s song sheet for Sunday 20 December 2026 (pack 7). The sheet is in Romanized Nepali only, so these songs have no Nepali script; the words are as the sheet gives them. They go into the Playlist for that day. */
+const SH=(id,tRo,key,intro,tags,secs,arr)=>({id,num:'',tNp:'',tRo,tEn:'',cat:'nepali_praise',tags:[...tags,'sunday service'],key,bpm:'',fav:false,times:0,last:0,locks:{},pack:7,forDate:'2026-12-20',
+  src:'From the church’s song sheet for Sunday 20 December 2026 (Romanized Nepali, as on the sheet). Key '+key+' · Intro '+intro+'.',
+  sections:secs.map(([id,type,label,lines])=>({id,type,label,rep:1,lines:lines.map(t=>L('',t,''))})),arr});
+const SHEET=[
+ SH('ch1220-1','Khushi Khushi Manau','F','F, A#, C, F',['joy','praise'],[
+  ['c','chorus','Chorus',['(Khushi khushi manau, khushi khushi manau) ×2','(Bhana-bhana prabhu yeshu khristko jai) ×2']],
+  ['v1','verse','Verse 1',['(Mero lagi aaye, mero lagi jiye) ×2','(Mero lagi yeshule dukha uthaye) ×2','(Mero lagi marethe, mero lagi gadethe) ×2']],
+  ['v2','verse','Verse 2',['(Mero lagi bauri uthe, mero hun yeshu) ×2','Ma yeshuko hu, hami yeshuka hau']]],
+  ['c','v1','v2','c']),
+ SH('ch1220-2','Maddhya-rata Yo Junatarako','E','E, A, B, E',['christmas','worship'],[
+  ['v1','verse','Verse 1',['(Maddhya-rata yo junatarako,','Bethlehem gauma yeshu janmeko) ×2']],
+  ['c','chorus','Chorus',['(Aau bhajau emanuel, halleluyah aamen) ×2']],
+  ['v2','verse','Verse 2',['(Harek pariwarma, harek gau saharma','Pida ra abiswasko yo duniyama) ×2','(Euta tara purba disako sonketa garcha yeshu janmeko) ×2']],
+  ['v3','verse','Verse 3',['(Jhili-mili, jhili-mili aakashma tara,','Janmeya yeshu dina udara) ×2','(Aau sabai haata failaye darsana garna khrist yeshulai) ×2']]],
+  ['v1','c','v2','c','v3','c']),
+ SH('ch1220-3','Sarangi, Bina, Khaijadi','G#','G#, D#, G#',['praise'],[
+  ['c','chorus','Chorus',['(Sarangi, bina, khaijadi, basuri, dastare baja,','Sitara bajaudai aau parmeshworko stuti gau) ×2']],
+  ['v1','verse','Verse 1',['Kinaki baibhable charai tirabata wahalai ghereko cha','Kinaki jyotilai poshaakjhai wahale pairinu bhayeko cha','Akashlai tankai tya taraharulai fijaunu bhayeko cha','Prithivilai sunyatama udek gari aljhaunu bhayeko cha']],
+  ['c1','chorus','Chorus (once)',['Sarangi, bina, khaijadi, basuri, dastare baja,','Sitara bajaudai aau parmeshworko stuti gau']],
+  ['v2','verse','Verse 2',['Kinaki adharmako juwalai wahale hataunu bhayeko cha','Kinaki khrist dwara hamilai sadalai bachaunu bhayeko cha','Sampurna andhakar mathi bijaye dilaunu bhayeko cha','Jibanko pustakma hamro naamharlai chadaunu bhayeko cha']],
+  ['tg','vamp','Tag',['Parmeshworko stuti gau']],
+  ['e','ending','Ending',['(Anandako dhwani, anandako dhani huncha','Dharmiharko paalma parmeshworko stuti huncha) ×2']]],
+  ['c','v1','c1','v2','c','tg','e']),
+ SH('ch1220-4','Tapailai Ghanista Rupma Chinna','E','E, A, B, E',['worship'],[
+  ['v1','verse','Verse 1',['(Tapailai ghanista rupma chinna','Sabai thoklai baychi, tyo motti kinna','Yo jiban dina ma tayar chu) ×2 hey yeshu…']],
+  ['c','chorus','Chorus',['Tapaiko aradhana garna baniyeko chu','Yehi nai ho jibanako artha mero','Tapailai mahimit parna bhane janmeyeko chu','Tapaiko sundartalai sadai herna… hey yeshu']],
+  ['v2','verse','Verse 2',['(Bachanko gahiraima tapailai bhetna','Pabitra aatmako prakashlai dekhna','Sabai thok dina ma tayar chu) ×2 hey yeshu…']],
+  ['b','bridge','Bridge',['(Yesaile aauchu feri najika','Ghanista rupma tapailai chinna) ×2 hey yeshu…']],
+  ['cf','chorus','Last Chorus',['(Tapaiko aradhana garna baniyeko chu','Yehi nai ho jibanako artha mero','Tapailai mahimit parna bhane janmeyeko chu','Tapaiko sundartalai sadai herna… hey yeshu) ×2']]],
+  ['v1','c','v2','c','b','cf']),
+ SH('ch1220-5','Uchha Uchha Esthanharuma','G#','G#, C#, D#, G#',['praise'],[
+  ['v1','verse','Verse 1',['(Uchha uchha esthanharuma','Birajman hune prabhu) ×2','(Prasansa mahima tapailai sarbada) ×2']],
+  ['v2','verse','Verse 2',['(Jasko hriday todiyeko cha','Jasko man bhachiyeko cha) ×2','Prabhuma anand cha yeshuma anand cha']]],
+  ['v1','v2']),
+ SH('ch1220-6','Khushi Chu Aaja','G','G, C, G, D, G',['joy'],[
+  ['v1','verse','Verse 1',['Khushi chu aaja ma khushi chu kinaki','Parmeshworko bachan bhayeko cha pramanit','Bachan anushar khrist marnu bho','Bachan anushar bauri uthnu bho','Bachan anushar waha feri aaunechan']],
+  ['t','vamp','La la la',['(La la la la) ×2, hu hu hu hu']],
+  ['v2','verse','Verse 2',['Yaha chu aaja ma yaha chu kinaki','Prabhu yeshu hamro hunuhuncha jibit','Mrithu wahalai rokna sakena','Bachana wahako khera jadaina','Bhabisyabaniharu sabai pura hudaichan']],
+  ['v3','verse','Verse 3',['(Ma daraudina, fikri gardina','Baru khojchu parmeshworko','Rajya ani dharmiktalai dinahu ma) ×2']]],
+  ['v1','t','v2','t','v3','t'])
+];
+
 /* First-run library */
 ROHI.seedLibrary = () => {
   const svc = SERVICE.map((s) => { const c = structuredClone(s); delete c.svc; return c; });
-  const songs = [...structuredClone(ORIGINAL), ...structuredClone(PACK2.filter((x) => x.sample)), ...structuredClone(PACK3.filter((x) => x.sample)), ...structuredClone(PACK4.filter((x) => x.sample)), ...structuredClone(PACK5.filter((x) => x.sample)), ...svc, ...structuredClone(CHURCH), ...structuredClone(HYMNS), ...structuredClone(PACK2.filter((x) => !x.sample)), ...structuredClone(PACK3.filter((x) => !x.sample)), ...structuredClone(PACK4.filter((x) => !x.sample)), ...structuredClone(PACK5.filter((x) => !x.sample))];
+  const songs = [...structuredClone(ORIGINAL), ...structuredClone(PACK2.filter((x) => x.sample)), ...structuredClone(PACK3.filter((x) => x.sample)), ...structuredClone(PACK4.filter((x) => x.sample)), ...structuredClone(PACK5.filter((x) => x.sample)), ...svc, ...structuredClone(CHURCH), ...structuredClone(SHEET), ...structuredClone(HYMNS), ...structuredClone(PACK2.filter((x) => !x.sample)), ...structuredClone(PACK3.filter((x) => !x.sample)), ...structuredClone(PACK4.filter((x) => !x.sample)), ...structuredClone(PACK5.filter((x) => !x.sample))];
   const welcome = { id: 'ann-welcome', kind: 'text', title: 'Welcome', auto: 8, loop: true, pages: [
     { title: 'Welcome', body: 'We are glad you are here.\nस्वागत छ!' },
     { title: 'Please silence your phones', body: 'Thank you for helping us worship without distractions.' },
@@ -152,8 +195,9 @@ ROHI.seedLibrary = () => {
     { n: 'Psalms 23:3', np: 'भजनसंग्रह २३:३', t: ['उहाँले मेरो जीवनलाई पुनर्जीवित पार्नुहुन्छ । उहाँले आफ्‍नो नाउँको खातिर मलाई ठिक बाटो देखाउनुहुन्छ ।', 'He restoreth my soul: He leadeth me in the paths of righteousness for his name’s sake.'] } ] };
   const items = [welcome, ps23];
   const plan = { id: 'plan-1', name: 'Sunday Worship', date: ROHI.nextSunday(), items: ['ann-welcome', 'svc1', 'svc2', 'svc3', 'bib-ps23', 'svc4', 'svc5', 'svc6', 'svc7', 'ch42', 'ch113', 'h06'] };
+  plan.items.splice(plan.items.length - 1, 0, ...SHEET.filter((x) => x.forDate === plan.date).map((x) => x.id)); // the church’s song sheet for this Sunday, before the closing Doxology
   return {
-    v: 1, seedV: 6, songs, items, plans: [plan],
+    v: 1, seedV: 7, songs, items, plans: [plan],
     lowerThirds: [
       { id: 'lt1', title: 'Sunday Worship Service', sub: 'Welcome · स्वागत छ' },
       { id: 'lt2', title: 'Offering', sub: 'Each of you should give what you have decided in your heart · 2 Corinthians 9:7' },

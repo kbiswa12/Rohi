@@ -107,6 +107,7 @@
       const from = lib.seedV || 1; const have = new Set(lib.songs.map((x) => x.id)); const add = d.songs.filter((x) => x.pack > from && !have.has(x.id));
       lib.songs.push(...add); lib.seedV = d.seedV; if (add.length) ui0.added = add.length;
       if (from < 6) ui0.toPlan = d.songs.filter((x) => x.church).map((x) => x.id);
+      if (from < 7) ui0.toDate = add.filter((x) => x.forDate); // songs from a church song sheet, for the Playlist of their Sunday
     }
     if (!lib.plans.length) lib.plans.push({ id: R.uid(), name: 'Sunday Worship', date: R.nextSunday(), items: [] });
     if (!lib.plans.some((p) => p.id === lib.planId)) lib.planId = lib.plans[0].id;
@@ -114,6 +115,22 @@
       const p = lib.plans.find((x) => x.id === lib.planId); const ids = ui0.toPlan.filter((id) => lib.songs.some((s) => s.id === id) && !p.items.includes(id));
       if (ids.length) { p.items.splice(p.items.at(-1) === 'h06' ? p.items.length - 1 : p.items.length, 0, ...ids); ui0.planned = ids.map((id) => lib.songs.find((s) => s.id === id).tRo); }
       delete ui0.toPlan;
+    }
+    if (ui0.toDate) { // once: the songs on a church song sheet go into the Playlist for that Sunday, found by its date or its name (made if there is none)
+      const key = (s) => String((s && s.tRo) || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+      for (const date of new Set(ui0.toDate.map((x) => x.forDate))) {
+        const [, m, dd] = date.split('-').map(Number), mon = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'][m - 1];
+        const named = new RegExp(`(^|\\D)0?${m}\\s*[/.-]\\s*0?${dd}(\\D|$)|(^|\\D)0?${dd}\\s*[/.-]\\s*0?${m}(\\D|$)|(^|\\D)${dd}(st|nd|rd|th)?\\s*${mon}|${mon}[a-z]*\\.?\\s*${dd}(\\D|$)`, 'i');
+        let p = lib.plans.find((x) => x.id === lib.planId && x.date === date) || lib.plans.find((x) => x.date === date) || lib.plans.find((x) => named.test(x.name || '')), made = false;
+        if (!p) { p = { id: R.uid(), name: 'Sunday Worship', date, items: [] }; lib.plans.push(p); made = true; }
+        const inPlan = new Set(p.items.map((id) => key(lib.songs.find((s) => s.id === id))).filter(Boolean)); // a song already in it under the same title is not added twice
+        const ids = ui0.toDate.filter((x) => x.forDate === date && !p.items.includes(x.id) && !inPlan.has(key(x))).map((x) => x.id);
+        if (!ids.length) { if (made) lib.plans.pop(); continue; }
+        p.items.splice(p.items.at(-1) === 'h06' ? p.items.length - 1 : p.items.length, 0, ...ids);
+        if (R.ymd(new Date()) <= date) lib.planId = p.id; // opened, unless that Sunday has passed
+        ui0.sheet = { n: ids.length, date: p.date, name: p.name, made };
+      }
+      delete ui0.toDate;
     }
     if (!lib.settings.songsOnly) { // once: Playlists hold songs only; Bible verses, announcements and pictures stay in the Library
       const songIds = new Set(lib.songs.map((x) => x.id)); let moved = 0;
@@ -2113,7 +2130,10 @@
   setView(['left', 'mid', 'right'].includes(LS('view')) ? LS('view') : 'mid'); setLTab(ui.lt); setRTab(ui.rt); renderCenter(); renderClears(); renderPills(); pushLive();
   if (ui0.migrated || ui0.logo) dirty();
   if (fresh) toast('Welcome to ROHI. Your Sunday songs are ready in Service → Playlist.');
-  else if (ui0.moved || ui0.added || ui0.planned) { toast([ui0.moved ? 'Bible verses, announcements and pictures are now in Library. The Playlist holds your Sunday songs.' : '', ui0.added ? ui0.added + ' new Nepali songs were added to your Library.' : '', ui0.planned ? ui0.planned.join(' and ') + (ui0.planned.length === 1 ? ' is' : ' are') + ' now in your Playlist ' + plan().name + '.' : ''].filter(Boolean).join(' '), null, ui0.planned ? 9000 : undefined); dirty(); }
+  else if (ui0.moved || ui0.added || ui0.planned || ui0.sheet) {
+    const sh = ui0.sheet, shN = sh ? (sh.n === 1 ? 'One song' : sh.n + ' songs') + ' from the church’s song sheet ' + (sh.n === 1 ? 'is' : 'are') : '';
+    toast([ui0.moved ? 'Bible verses, announcements and pictures are now in Library. The Playlist holds your Sunday songs.' : '', ui0.added && !(sh && ui0.added === sh.n) ? ui0.added + ' new Nepali songs were added to your Library.' : '', ui0.planned ? ui0.planned.join(' and ') + (ui0.planned.length === 1 ? ' is' : ' are') + ' now in your Playlist ' + plan().name + '.' : '',
+      sh ? (sh.made ? shN + ' in a new Playlist for ' + fmtDate(sh.date) + '.' : shN + ' now in your Playlist ' + sh.name + ' (' + fmtDate(sh.date) + ').') : ''].filter(Boolean).join(' '), null, ui0.planned || sh ? 9000 : undefined); dirty(); }
   window.__rohi = { lib: () => lib, ui, step, goLive, save: () => saveNow() };
 
 })();
