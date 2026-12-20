@@ -160,9 +160,10 @@
       <div class="box"><h3>Languages on screen</h3><div class="row" id="langs"><button data-l="np">नेपाली</button><button data-l="ro">Romanized</button><button data-l="en">English</button></div></div>
       <div class="box">
         <h3>Text</h3>
-        <div class="g2"><div><label for="thLStyle">Lyric style</label><select id="thLStyle"><option value="plain">Plain</option><option value="glow">Gradient glow</option></select></div><label class="row small" style="margin:0;align-self:end;min-height:34px"><input type="checkbox" id="thLineIn"> Lines rise in one by one</label></div>
+        <div><label for="thLStyle">Lyric style</label><select id="thLStyle"><option value="plain">Plain</option><option value="glow">Gradient glow</option></select></div>
+        <label class="row small" style="margin:0"><input type="checkbox" id="thLineIn"> Lines rise in one by one</label>
         <p class="small mute hide" id="thLNote" style="margin:0">Gradient glow uses its own purple-to-gold colours, so Colour is off. Bible verses keep the plain look.</p>
-        <div class="g2"><div><label for="thFont">Font</label><select id="thFont"><option value="sans">Modern (Inter)</option><option value="serif">Classic (Serif)</option></select></div><div><label for="thPos">Position</label><select id="thPos"><option value="center">Centre</option><option value="lower">Lower</option><option value="top">Top</option></select></div></div>
+        <div class="g2"><div><label for="thFont">Font</label><select id="thFont"><option value="sans" title="Inter">Modern</option><option value="serif" title="Source Serif">Classic</option></select></div><div><label for="thPos">Position</label><select id="thPos"><option value="center">Centre</option><option value="lower">Lower</option><option value="top">Top</option></select></div></div>
         <div><label for="thScale">Size <span id="thScaleV"></span></label><input type="range" id="thScale" min="0.6" max="1.6" step="0.05"></div>
         <div class="row"><label style="margin:0">Colour</label><input type="color" id="thColor"><label class="row small" style="margin:0"><input type="checkbox" id="thShadow"> Shadow</label><label class="row small" style="margin:0"><input type="checkbox" id="thUpper"> UPPERCASE</label></div>
         <div><label for="thDim">Background dimming <span id="thDimV"></span></label><input type="range" id="thDim" min="0" max="0.8" step="0.05"></div>
