@@ -27,6 +27,18 @@
 .c-lyr .ro:not(.pri){font-family:"Source Serif 4",Georgia,serif;font-style:italic;color:#DCD6FF;opacity:1}
 .c-lyr .en:not(.pri){color:#D3D7E8}
 .up span,.up h1,.up p{text-transform:uppercase}
+/* Look → Lyric style: Gradient glow. Each line is filled with a purple-to-gold fade and glows; a thin gold line above and below.
+   The glow is a filter on the line (not text-shadow, which would muddy the fill, and not on the clipped text itself, for Safari). */
+.c-lyr.lg-glow span{width:fit-content;max-width:100%;margin-inline:auto;background:linear-gradient(100deg,#B9A6FF 0%,#EFE7FF 46%,#FFD88A 100%);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;text-shadow:none!important}
+.c-lyr.lg-glow span:not(.pri){background-image:linear-gradient(100deg,#DCD2FF 0%,#FFFFFF 50%,#FFE7B8 100%);opacity:.95}
+.c-lyr.lg-glow .pri{font-weight:700}
+.c-lyr.lg-glow .ln{filter:drop-shadow(0 0 .9cqw rgba(185,166,255,.5)) drop-shadow(0 .25cqh .5cqh rgba(0,0,0,.7))}
+.rs-noshadow .c-lyr.lg-glow .ln{filter:drop-shadow(0 0 .9cqw rgba(185,166,255,.5))}
+.c-lyr.lg-glow::before,.c-lyr.lg-glow::after{content:"";display:block;width:min(30cqw,70%);height:max(2px,.3cqh);margin:2.4cqh auto;border-radius:99px;background:linear-gradient(90deg,transparent,#FFD88A 28%,#F4ECFF 50%,#FFD88A 72%,transparent);box-shadow:0 0 1cqw rgba(255,216,138,.55)}
+.rs-rise .c-lyr.lg-glow::before,.rs-rise .c-lyr.lg-glow::after{animation:lgRule .9s cubic-bezier(.2,.8,.2,1) both}
+@keyframes lgRule{from{transform:scaleX(0);opacity:0}}
+@media (prefers-reduced-motion:reduce){.rs-rise .c-lyr.lg-glow::before,.rs-rise .c-lyr.lg-glow::after{animation:none}}
+.rs[data-pos=stream] .c-lyr.lg-glow::before,.rs[data-pos=stream] .c-lyr.lg-glow::after{display:none}
 .c-bible p{margin:0;font-size:calc(var(--fs)*.8);line-height:1.38;color:#D3D7E8}
 .c-bible p.b0{font-size:var(--fs);font-weight:600;color:var(--tc,#fff)}
 .c-bible p+p{margin-top:.7em}
@@ -113,3 +125,6 @@
 .rs.k-blue{background:#0047bb!important}
 .rs.k-matte .cl :is(p,span,h1,div),.rs.k-matte .rs-lt *{color:#fff!important;text-shadow:none!important;opacity:1!important}
 .rs.k-matte .rs-lt *{background:transparent!important;border-color:transparent!important}
+.rs:is(.k-black,.k-green,.k-blue,.k-matte) .c-lyr.lg-glow span{background:none!important;-webkit-text-fill-color:currentColor!important}
+.rs:is(.k-black,.k-green,.k-blue,.k-matte) .c-lyr.lg-glow .ln{filter:none!important}
+.rs:is(.k-black,.k-green,.k-blue,.k-matte) .c-lyr.lg-glow::before,.rs:is(.k-black,.k-green,.k-blue,.k-matte) .c-lyr.lg-glow::after{display:none}

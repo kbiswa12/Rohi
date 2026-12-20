@@ -159,7 +159,7 @@ ROHI.seedLibrary = () => {
       { id: 'lt2', title: 'Offering', sub: 'Each of you should give what you have decided in your heart · 2 Corinthians 9:7' },
       { id: 'lt3', title: 'Prayer Requests', sub: 'Speak with our prayer team after the service' } ],
     settings: {
-      per: 2, theme: { font: 'sans', scale: 1, pos: 'center', color: '#ffffff', shadow: true, upper: false, dim: 0.2, langs: { np: 1, ro: 1, en: 0 }, logoImg: 'brand/rohi-screen.jpg', logoFull: true, logoText: '', logoSub: '' },
+      per: 2, theme: { lstyle: 'plain', lineIn: true, font: 'sans', scale: 1, pos: 'center', color: '#ffffff', shadow: true, upper: false, dim: 0.2, langs: { np: 1, ro: 1, en: 0 }, logoImg: 'brand/rohi-screen.jpg', logoFull: true, logoText: '', logoSub: '' },
       bg: { type: 'motion', id: 'aurora', pal: 'purple' }, transition: { type: 'fade', ms: 500 },
       stream: { layout: 'lower', bg: 'transparent' }, stageCfg: { next: true, clock: true, timer: true, scale: 1 },
       ltStyle: 'glass', ltAud: true, ltStream: true, ltAuto: 0,

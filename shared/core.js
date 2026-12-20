@@ -88,7 +88,8 @@
     const pick = (l) => { const p = ['np', 'ro', 'en'].filter((k) => L[k] && l[k]); return p.length ? p : ['np', 'ro', 'en'].filter((k) => l[k]).slice(0, 1); };
     const rows = (sl.lines || []).reduce((a, l) => a + Math.max(1, pick(l).length), 0);
     const fs = Math.min(7, 26 / Math.max(1, rows)) * sc;
-    return `<div class="c-lyr${up}" data-fs0="${fs.toFixed(3)}" style="--fs:${fs.toFixed(3)}cqw">${(sl.lines || []).map((l) => {
+    const gl = th.lstyle === 'glow' ? ' lg-glow' : ''; // Look → Lyric style: Gradient glow
+    return `<div class="c-lyr${up}${gl}" data-fs0="${fs.toFixed(3)}" style="--fs:${fs.toFixed(3)}cqw">${(sl.lines || []).map((l) => {
       const parts = pick(l);
       const primary = parts[0];
       return `<div class="ln">${parts.map((k) => `<span class="${k}${k === primary ? ' pri' : ''}">${e(l[k])}</span>`).join('')}</div>`;
@@ -441,6 +442,7 @@
       this.root.dataset.font = th.font || 'sans';
       this.root.style.setProperty('--tc', th.color || '#ffffff');
       this.root.classList.toggle('rs-noshadow', th.shadow === false);
+      this.root.classList.toggle('rs-rise', this.rise()); // Look → Lines rise in one by one
       // text content with transition
       const showText = !this.s.clear && !(this.s.timer && this.s.timer.audience && !stream);
       const html = showText ? R.contentHTML(sl, th, stream && sv.layout !== 'full') : '';
@@ -497,7 +499,12 @@
       }
       host.appendChild(nu); this.fitText();
       if (type !== 'cut') nu.animate(type === 'zoom' ? [{ opacity: 0, transform: 'scale(.94)' }, { opacity: 1, transform: 'scale(1)' }] : type === 'slide' ? [{ opacity: 0, transform: 'translateX(6%)' }, { opacity: 1, transform: 'translateX(0)' }] : [{ opacity: 0 }, { opacity: 1 }], { duration: ms, easing: 'ease' });
+      // song lines rise in one after another (not on small previews, Bible verses or text slides)
+      const lns = this.rise() ? nu.querySelectorAll('.c-lyr .ln') : [];
+      const dy = Math.max(6, Math.round(this.root.clientHeight * 0.03));
+      lns.forEach((ln, i) => ln.animate([{ opacity: 0, transform: `translateY(${dy}px)` }, { opacity: 1, transform: 'none' }], { duration: 650, delay: 120 + i * 150, easing: 'cubic-bezier(.2,.8,.2,1)', fill: 'backwards' }));
     }
+    rise() { return !this.o.thumb && (this.s.theme || {}).lineIn !== false && !(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches); }
     clock() {
       const s = this.s || {}; const now = this.now();
       if (this.role === 'stage') {

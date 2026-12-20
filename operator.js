@@ -1451,6 +1451,8 @@
     const th = S().theme;
     $('langs').querySelectorAll('[data-l]').forEach((b) => b.classList.toggle('on', !!th.langs[b.dataset.l]));
     $('thFont').value = th.font; $('thPos').value = th.pos; $('thScale').value = th.scale; $('thScaleV').textContent = Math.round(th.scale * 100) + '%';
+    const glow = th.lstyle === 'glow'; $('thLStyle').value = glow ? 'glow' : 'plain'; $('thLineIn').checked = th.lineIn !== false; $('thLNote').classList.toggle('hide', !glow);
+    $('thColor').disabled = glow; $('thColor').title = glow ? 'Gradient glow uses its own colours' : '';
     $('thColor').value = th.color; $('thShadow').checked = th.shadow !== false; $('thUpper').checked = !!th.upper; $('thDim').value = th.dim; $('thDimV').textContent = Math.round(th.dim * 100) + '%';
     $('thLogo').value = th.logoText || ''; $('thLogoSub').value = th.logoSub || '';
     const lu = R.logoURL(th.logoImg); $('thLogoPrev').style.backgroundImage = lu ? `url('${lu}')` : ''; $('thLogoPrev').textContent = lu ? '' : 'ROHI mark'; $('logoClear').disabled = !lu;
@@ -1459,6 +1461,8 @@
   }
   const lookChanged = () => { dirty(); renderLook(); if (!ui.edit) renderGrid(item(ui.sel), slides(item(ui.sel))); pushLive(); };
   $('langs').onclick = (ev) => { const b = ev.target.closest('[data-l]'); if (!b) return; const L = S().theme.langs; L[b.dataset.l] = L[b.dataset.l] ? 0 : 1; if (!L.np && !L.ro && !L.en) L[b.dataset.l] = 1; lookChanged(); };
+  $('thLStyle').onchange = (ev) => { S().theme.lstyle = ev.target.value; lookChanged(); };
+  $('thLineIn').onchange = (ev) => { S().theme.lineIn = ev.target.checked; lookChanged(); };
   $('thFont').onchange = (ev) => { S().theme.font = ev.target.value; lookChanged(); };
   $('thPos').onchange = (ev) => { S().theme.pos = ev.target.value; lookChanged(); };
   $('thScale').oninput = (ev) => { S().theme.scale = +ev.target.value; lookChanged(); };
